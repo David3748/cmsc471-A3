@@ -1,0 +1,289 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>The Geography of AI Work — Anthropic Economic Index Atlas (June 2026)</title>
+  <meta name="description" content="Interactive explorable atlas of the Anthropic Economic Index (June 2026 release) across 121 countries and 51 US states &amp; D.C." />
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%231A1918'/%3E%3Ccircle cx='16' cy='16' r='10' fill='none' stroke='%23FAF8F4' stroke-width='1.8'/%3E%3Cellipse cx='16' cy='16' rx='4.8' ry='10' fill='none' stroke='%23C85A32' stroke-width='1.8'/%3E%3Cline x1='6' y1='16' x2='26' y2='16' stroke='%23FAF8F4' stroke-width='1.5'/%3E%3C/svg%3E" />
+
+  <!-- Google Fonts: Instrument Serif (display), Inter (UI/body), JetBrains Mono (data/numbers) -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Instrument+Serif:ital@0;1&family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet" />
+
+  <link rel="stylesheet" href="css/styles.css" />
+</head>
+<body>
+  <div class="page-shell">
+    <!-- 1. Compact Editorial Masthead -->
+    <header class="masthead">
+      <div class="masthead-inner">
+        <div class="masthead-copy">
+          <p class="eyebrow">CMSC471 &middot; Interactive Explorable Atlas &middot; Anthropic Economic Index (June 2026)</p>
+          <h1 class="display-title">The Geography of AI Work</h1>
+          <p class="masthead-subtitle">
+            Headline adoption rankings hide how differently AI is used around the world. Explore how Claude reshapes work, coursework, autonomy, time compression, and concrete outputs across 121 countries and 51 US states &amp; D.C.
+          </p>
+        </div>
+
+        <div class="masthead-kpis" aria-label="Dataset summary">
+          <div class="masthead-kpi">
+            <span class="masthead-kpi-val">121</span>
+            <span class="masthead-kpi-label">Countries</span>
+          </div>
+          <div class="masthead-kpi">
+            <span class="masthead-kpi-val">51</span>
+            <span class="masthead-kpi-label">US States &amp; D.C.</span>
+          </div>
+          <div class="masthead-kpi">
+            <span class="masthead-kpi-val">1.64M</span>
+            <span class="masthead-kpi-label">Raw Rows</span>
+          </div>
+          <div class="masthead-kpi">
+            <span class="masthead-kpi-val">Apr&ndash;May</span>
+            <span class="masthead-kpi-label">2026 Cadence</span>
+          </div>
+        </div>
+      </div>
+    </header>
+
+    <!-- 2. Sticky Control Bar -->
+    <nav id="control-bar" class="control-bar" aria-label="Atlas controls">
+      <div class="control-bar-inner">
+        <div class="control-group">
+          <span class="control-label">Scope</span>
+          <div class="segmented" role="group" aria-label="Geographic scope">
+            <button type="button" class="seg-btn active" data-scope="world">World (121)</button>
+            <button type="button" class="seg-btn" data-scope="us">US States (51)</button>
+          </div>
+        </div>
+
+        <div class="control-group">
+          <span class="control-label">Period</span>
+          <div class="segmented" role="group" aria-label="Time period">
+            <button type="button" class="seg-btn active" data-period="m2026_05">May 2026</button>
+            <button type="button" class="seg-btn" data-period="m2026_04">Apr 2026</button>
+            <button type="button" class="seg-btn" data-period="delta">Apr &rarr; May &Delta;</button>
+          </div>
+        </div>
+
+        <div class="control-group control-group-metric">
+          <label class="control-label" for="metric-select">Metric</label>
+          <select id="metric-select" class="metric-select" aria-label="Select atlas metric"></select>
+        </div>
+
+        <div class="control-group control-group-search">
+          <label class="control-label" for="geo-search">Jump to</label>
+          <div class="search-wrap">
+            <input
+              id="geo-search"
+              type="search"
+              class="search-input"
+              placeholder="Country or US state..."
+              autocomplete="off"
+              aria-label="Search country or US state"
+              aria-autocomplete="list"
+              aria-controls="geo-search-results"
+            />
+            <div id="geo-search-results" class="search-results" role="listbox" hidden></div>
+          </div>
+        </div>
+
+        <div class="control-actions">
+          <button type="button" id="clear-brush-btn" class="pill-btn pill-btn-accent" hidden>
+            Clear Brush <span class="pill-count" id="clear-brush-count"></span>
+          </button>
+          <button type="button" id="clear-region-btn" class="pill-btn pill-btn-teal" hidden>
+            Reset Region Filter <span id="clear-region-name"></span>
+          </button>
+        </div>
+      </div>
+    </nav>
+
+    <!-- 3. Guided Story Bar -->
+    <section id="story-bar" class="story-bar" aria-label="Guided stories">
+      <div class="story-bar-inner">
+        <div class="story-pills-row">
+          <span class="story-kicker">Guided Stories</span>
+          <div id="story-pills" class="story-pills" role="group" aria-label="Story presets"></div>
+        </div>
+        <div id="story-caption" class="story-caption" aria-live="polite"></div>
+      </div>
+    </section>
+
+    <main class="atlas-main">
+      <!-- Loading / Error Banner -->
+      <div id="atlas-status" class="atlas-status" hidden></div>
+
+      <!-- 4. Hero Stage: 2-Column Grid (Map ~66% + Dossier ~34%) -->
+      <section class="hero-stage" aria-label="Geographic map and region dossier">
+        <article class="card map-card">
+          <header class="card-header map-card-header">
+            <div class="card-header-text">
+              <div class="card-eyebrow-row">
+                <span class="card-eyebrow" id="map-period-badge">May 2026</span>
+                <span id="map-filter-badge" class="filter-badge" hidden></span>
+              </div>
+              <h2 id="map-metric-title" class="card-title">Per-Capita Usage Index (AUI)</h2>
+              <p id="map-metric-desc" class="card-desc">
+                Share of Claude usage divided by working-age (15&ndash;64) population share. 1.00&times; equals proportional usage.
+              </p>
+            </div>
+          </header>
+
+          <div id="atlas-map-container" class="atlas-map-container" aria-label="Interactive choropleth map"></div>
+          <div id="atlas-legend-container" class="atlas-legend-container" aria-label="Interactive distribution legend and brush"></div>
+        </article>
+
+        <aside class="card dossier-card" aria-label="Region dossier and comparator">
+          <div id="dossier-container" class="dossier-container"></div>
+        </aside>
+      </section>
+
+      <!-- 5. Analytical Graphs Section: Five Lenses -->
+      <section class="lenses-section" aria-label="Five analytical lenses">
+        <header class="section-header">
+          <p class="section-eyebrow">Analytical Lenses</p>
+          <h2 class="section-title">Five Lenses on the Global &amp; US AI Divide</h2>
+          <p class="section-intro">
+            Every view below is linked to the map and dossier above. Hover to cross-highlight, click to inspect, or brush to isolate subsets across all charts.
+          </p>
+        </header>
+
+        <!-- Row 1: Two-column row (1fr 1fr) -->
+        <div class="lenses-grid-2">
+          <article class="card lens-card">
+            <header class="card-header">
+              <p class="card-eyebrow">Lens 1 &middot; Adoption vs. Collaboration</p>
+              <h3 class="card-title">The Automation Paradox</h3>
+              <p class="card-desc">
+                Higher-adoption regions automate less: leading hubs lean into iterative augmentation, while emerging markets delegate full tasks.
+              </p>
+            </header>
+            <div id="scatter-container" class="viz-container"></div>
+          </article>
+
+          <article class="card lens-card">
+            <header class="card-header">
+              <p class="card-eyebrow">Lens 2 &middot; Simplex Composition</p>
+              <h3 class="card-title">The Use-Case Triangle</h3>
+              <p class="card-desc">
+                Every geography balances professional Work, everyday Personal use, and academic Coursework along a three-way composition simplex.
+              </p>
+            </header>
+            <div id="ternary-container" class="viz-container"></div>
+          </article>
+        </div>
+
+        <!-- Row 2: Full-width Card 3 -->
+        <article class="card lens-card lens-card-full">
+          <header class="card-header">
+            <p class="card-eyebrow">Lens 3 &middot; Temporal Shift</p>
+            <h3 class="card-title">The Academic Calendar Pulse (April &rarr; May 2026)</h3>
+            <p class="card-desc">
+              Comparing April to May reveals university calendars in action: US semester states drop sharply in coursework share while quarter-system Pacific states and European exam-season countries hold or rise.
+            </p>
+          </header>
+          <div id="pulse-container" class="viz-container"></div>
+        </article>
+
+        <!-- Row 3: Full-width Card 4 -->
+        <article class="card lens-card lens-card-full">
+          <header class="card-header">
+            <p class="card-eyebrow">Lens 4 &middot; Concrete Outputs</p>
+            <h3 class="card-title">What Each Place Actually Builds</h3>
+            <p class="card-desc">
+              Distribution of 20 concrete conversation artifacts across geographies. Select any artifact to re-color the map and compare regional specialization.
+            </p>
+          </header>
+          <div id="artifacts-container" class="viz-container"></div>
+        </article>
+
+        <!-- Row 4: Full-width Card 5 -->
+        <article class="card lens-card lens-card-full">
+          <header class="card-header">
+            <p class="card-eyebrow">Lens 5 &middot; Productivity &amp; Skill Leverage</p>
+            <h3 class="card-title">Time Compression &amp; Education Lift</h3>
+            <p class="card-desc">
+              Estimated human-only hours versus human-with-AI minutes alongside the education-years lift between Claude&rsquo;s output and the prompt&rsquo;s baseline.
+            </p>
+          </header>
+          <div id="compression-container" class="viz-container"></div>
+        </article>
+      </section>
+
+      <!-- 6. Data, Methodology & Acknowledgements -->
+      <section id="methodology-section" class="methodology-section card" aria-label="Data, methodology, and acknowledgements">
+        <header class="card-header">
+          <p class="card-eyebrow">Transparency &amp; Provenance</p>
+          <h2 class="section-title">Data, Methodology &amp; Acknowledgements</h2>
+        </header>
+
+        <div class="methodology-grid">
+          <div class="method-block">
+            <h4>Visualization Problem</h4>
+            <p>
+              Standard AI adoption charts stop at raw traffic or per-capita usage ranks. This atlas links geographic intensity with <em>collaboration mode</em> (automation vs. augmentation), <em>use-case mix</em>, <em>calendar dynamics</em>, <em>artifact specialization</em>, and <em>time/skill leverage</em> so readers can see how AI work differs structurally across places.
+            </p>
+          </div>
+
+          <div class="method-block">
+            <h4>Dataset &amp; Sources</h4>
+            <p>
+              Built from the <strong>Anthropic Economic Index</strong> (June 2026 &ldquo;Cadences&rdquo; release, <span class="mono">1,636,573</span> raw rows covering April &amp; May 2026), published under <strong>CC-BY</strong>.
+            </p>
+            <ul class="method-links">
+              <li><a href="https://www.anthropic.com/economic-index" target="_blank" rel="noopener noreferrer">Anthropic Economic Index Research Portal</a></li>
+              <li><a href="https://huggingface.co/datasets/Anthropic/EconomicIndex" target="_blank" rel="noopener noreferrer">Hugging Face Dataset (Anthropic/EconomicIndex)</a></li>
+            </ul>
+          </div>
+
+          <div class="method-block">
+            <h4>Transformations &amp; Derived Metrics</h4>
+            <ul class="method-list">
+              <li><span class="mono">speedup</span> = (<span class="mono">human_only_time_mean * 60</span>) / <span class="mono">human_with_ai_time_mean</span></li>
+              <li><span class="mono">edu_gap</span> = <span class="mono">ai_education_years_mean</span> &minus; <span class="mono">human_education_years_mean</span></li>
+              <li><span class="mono">delta</span> = <span class="mono">value(May 2026)</span> &minus; <span class="mono">value(April 2026)</span></li>
+              <li>Filtered to <span class="mono">hierarchy_level = 0</span> (<span class="mono">overall</span>) across 121 countries and 51 US states &amp; D.C.</li>
+            </ul>
+          </div>
+        </div>
+
+        <div class="sample-rows-block">
+          <div class="sample-rows-header">
+            <h4>Raw CSV Schema Sample (<span class="mono">aei_claude_ai_2026-06-26.csv</span>)</h4>
+            <span class="sample-rows-note">First rows extracted directly from <span class="mono">data.metadata.sample_raw_rows</span></span>
+          </div>
+          <div id="methodology-sample-rows" class="sample-rows-table-wrap"></div>
+        </div>
+      </section>
+    </main>
+
+    <footer class="site-footer">
+      <div class="footer-inner">
+        <p>
+          <strong>The Geography of AI Work</strong> &middot; CMSC471 Assignment 3 &middot; Data: Anthropic Economic Index (June 2026 Cadences Release, CC-BY)
+        </p>
+        <p class="footer-tech">
+          Boundaries: Natural Earth &amp; US Census TopoJSON &middot; Rendered with D3.js v7 &amp; TopoJSON Client
+        </p>
+      </div>
+    </footer>
+  </div>
+
+  <!-- Local scripts in exact dependency order (no ES modules) -->
+  <script src="lib/d3.v7.min.js"></script>
+  <script src="lib/topojson-client.min.js"></script>
+  <script src="js/config.js"></script>
+  <script src="js/state.js"></script>
+  <script src="js/map.js"></script>
+  <script src="js/dossier.js"></script>
+  <script src="js/scatter.js"></script>
+  <script src="js/ternary.js"></script>
+  <script src="js/pulse.js"></script>
+  <script src="js/artifacts.js"></script>
+  <script src="js/compression.js"></script>
+  <script src="js/main.js"></script>
+</body>
+</html>
