@@ -14,7 +14,7 @@ Headline rankings of AI adoption reduce global and regional AI usage to a single
 
 ## Lead Story: The Automation Paradox
 
-The page opens as a short scroll-driven visual essay ("The places that use AI most hand it the least"). One sticky graphic morphs from a world choropleth of usage, to a choropleth of automation share, into the adoption × automation scatter; it then resizes every dot by how much data backs it, sets thin samples aside and refits (the correlation holds: `r = −0.74` across 76 well-sampled countries), repeats the test across US states (`r = −0.72`, 32 states), and closes on the speedup that delegation buys. The essay is skippable (hero link and a floating "Skip to the atlas" pill), shared links with a URL hash jump straight to the atlas, and the closing step hands off to the explorer with the Automation Paradox story loaded, or starts the five-story auto-tour.
+The page opens as a short scroll-driven visual essay ("The heaviest AI users automate the least"). One sticky graphic morphs from a world choropleth of usage, to a choropleth of automation share, into the adoption × automation scatter; it then resizes every dot by how much data backs it, sets thin samples aside and refits (the correlation holds: `r = −0.74` across 76 well-sampled countries), repeats the test across US states (`r = −0.72`, 32 states), and closes on the speedup that delegation buys. The essay is skippable (hero link and a floating "Skip to the atlas" pill), shared links with a URL hash jump straight to the atlas, and the closing step hands off to the explorer with the Automation Paradox story loaded, or starts the five-story auto-tour.
 
 ## Sample Size & Reliability
 
