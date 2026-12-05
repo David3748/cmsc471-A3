@@ -267,6 +267,55 @@
         flex-shrink: 0;
       }
 
+      /* Sample-size reliability note */
+      .aei-d-reliability {
+        display: grid;
+        grid-template-columns: auto 1fr;
+        gap: 4px 10px;
+        align-items: start;
+        padding: 8px 10px;
+        border-radius: 8px;
+        border: 1px solid #E6E0D6;
+        background: #FBFAF7;
+        font-size: 11.5px;
+        line-height: 1.45;
+        color: #4A4741;
+      }
+      .aei-d-reliability.is-thin {
+        border-color: rgba(200, 90, 50, 0.4);
+        background: #FCF4EF;
+      }
+      .aei-d-rel-meter {
+        display: inline-flex;
+        gap: 2px;
+        margin-top: 3px;
+      }
+      .aei-d-rel-meter i {
+        width: 6px;
+        height: 12px;
+        border-radius: 1.5px;
+        background: #E2DDD4;
+      }
+      .aei-d-reliability.is-robust .aei-d-rel-meter i { background: #1D7874; }
+      .aei-d-reliability.is-moderate .aei-d-rel-meter i:nth-child(-n+2) { background: #B7791F; }
+      .aei-d-reliability.is-thin .aei-d-rel-meter i:nth-child(1) { background: #C85A32; }
+      .aei-d-rel-head {
+        font-weight: 700;
+        color: #1A1918;
+      }
+      .aei-d-rel-head span {
+        font-weight: 500;
+        color: #64605A;
+      }
+      .aei-d-rel-body {
+        grid-column: 2;
+      }
+      .aei-d-rel-cmp {
+        grid-column: 2;
+        font-size: 10.5px;
+        color: #64605A;
+      }
+
       /* Section cards */
       .aei-d-section {
         background: #FFFFFF;
@@ -944,6 +993,45 @@
       `;
     }
 
+    const REL_COPY = {
+      robust: "A large sample backs these figures, so even small differences are more likely to be real.",
+      moderate: "Enough data for the headline shares above. Finer breakdowns below are partial, since small categories are suppressed.",
+      thin: "Few conversations back these figures. Small samples drift toward the extremes, so read rankings and Apr → May changes here with caution."
+    };
+
+    function renderReliability(primary, compare, state) {
+      const cfg = window.AEI_CONFIG;
+      const period = state.period;
+      const info = cfg.getSampleInfo(primary, period);
+      if (!info.tier) return "";
+      const totalNodes =
+        store.data?.metadata?.sample_size?.global_detail_nodes?.[period === "m2026_04" ? "m2026_04" : "m2026_05"] || null;
+      const oneIn = cfg.formatSampleOneIn(info.share);
+      const shareText =
+        info.share == null
+          ? "No April data, so Apr → May changes can't be computed."
+          : `${cfg.formatSampleShare(info.share)} of all sampled conversations${oneIn ? ` (${oneIn})` : ""}${period === "delta" ? " in its thinner month" : ""}.`;
+      const nodesText =
+        info.nodes != null && totalNodes
+          ? ` ${info.nodes.toLocaleString("en-US")} of ${totalNodes.toLocaleString("en-US")} detailed request categories cleared the privacy floor.`
+          : "";
+      let cmpText = "";
+      if (compare) {
+        const ci = cfg.getSampleInfo(compare, period);
+        if (ci.tier) {
+          cmpText = `<div class="aei-d-rel-cmp">${escapeHtml(compare.name)}: ${ci.tierMeta.short.toLowerCase()} sample, ${ci.share == null ? "no April data" : `${cfg.formatSampleShare(ci.share)} of conversations`}.</div>`;
+        }
+      }
+      return `
+        <div class="aei-d-reliability is-${info.tier}" role="note" aria-label="Data reliability">
+          <span class="aei-d-rel-meter" aria-hidden="true"><i></i><i></i><i></i></span>
+          <div class="aei-d-rel-head">${info.tierMeta.label} <span>· ${escapeHtml(info.tierMeta.rule)}</span></div>
+          <div class="aei-d-rel-body">${shareText}${nodesText} ${REL_COPY[info.tier]}</div>
+          ${cmpText}
+        </div>
+      `;
+    }
+
     function render() {
       const state = store.state;
       if (!store.data) {
@@ -1056,6 +1144,7 @@
               ${compare ? `<button type="button" class="aei-d-swap-btn" data-action="swap" title="Swap primary and comparison regions">Swap ⇄</button>` : ""}
             </div>
           </div>
+          ${renderReliability(primary, compare, state)}
           ${kpiHtml}
           ${renderCollabSection(primary, compare, monthKey)}
           ${renderUseCaseSection(primary, compare, monthKey)}

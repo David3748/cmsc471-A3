@@ -274,6 +274,32 @@ def compute_deltas(m_apr, m_may):
     return delta
 
 
+# Reliability tiers on each geography's share of ALL sampled conversations (global %).
+# The release publishes no raw counts, so usage share is the sample-size signal.
+SAMPLE_TIERS = [(0.5, "robust"), (0.1, "moderate"), (0.0, "thin")]
+
+
+def sample_tier(share):
+    if share is None:
+        return None
+    for floor, name in SAMPLE_TIERS:
+        if share >= floor:
+            return name
+    return "thin"
+
+
+def build_sample(share_apr, share_may, nodes_apr, nodes_may):
+    """Sample-size block: global share of sampled conversations per month (%),
+    the May reliability tier, and the published fine-grained request categories."""
+    r = lambda v: None if v is None else round(v, 4)
+    return {
+        "m2026_04": r(share_apr),
+        "m2026_05": r(share_may),
+        "tier": sample_tier(share_may),
+        "detail_nodes": {"m2026_04": nodes_apr, "m2026_05": nodes_may},
+    }
+
+
 def main():
     with open(WORLD_TOPO, encoding="utf-8") as f:
         world_topo = json.load(f)
@@ -281,6 +307,9 @@ def main():
 
     overall = defaultdict(dict)       # (month, level, geo_id) -> metric_id -> val
     cats = defaultdict(list)          # (level, geo_id, cat_name, hlevel) -> [(node, val)]
+    # Sample-depth proxy: how many fine-grained request categories (hierarchy level 0)
+    # cleared Anthropic's privacy/sample floor for each geography & month.
+    detail_nodes = defaultdict(int)   # (month, level, geo_id) -> count
     sample_targets = {
         ("AUS", "usage_per_capita_index"),
         ("SGP", "usage_per_capita_index"),
@@ -308,6 +337,9 @@ def main():
 
             if gl == "subregion" and gid not in US_STATE_META:
                 continue
+
+            if row["category_name"] == "request" and row["hierarchy_level"] == "0" and row["metric_id"] == "pct":
+                detail_nodes[(month, gl, gid)] += 1
 
             if row["category_name"] == "overall":
                 overall[(month, gl, gid)][row["metric_id"]] = float(row["value"])
@@ -345,6 +377,12 @@ def main():
             missing_poly.append((iso3, name))
         m_apr = pack_metrics(overall[("2026-04", "country", iso3)])
         m_may = pack_metrics(overall[("2026-05", "country", iso3)])
+        sample = build_sample(
+            overall[("2026-04", "country", iso3)].get("usage_pct"),
+            overall[("2026-05", "country", iso3)].get("usage_pct"),
+            detail_nodes[("2026-04", "country", iso3)],
+            detail_nodes[("2026-05", "country", iso3)],
+        )
         countries.append({
             "id": iso3,
             "numId": num_id,
@@ -356,13 +394,26 @@ def main():
             "m2026_04": m_apr,
             "m2026_05": m_may,
             "delta": compute_deltas(m_apr, m_may),
+            "sample": sample,
             "soc": top_list("country", iso3, "soc_occupation", "1", 8),
             "soc_detailed": top_list("country", iso3, "soc_occupation", "0", 6),
             "requests": top_list("country", iso3, "request", "2", 8),
             "onet": top_list("country", iso3, "onet", "3", 6),
         })
 
-    # Build US States (50 states + DC)
+    # Build US States (50 states + DC). State usage_pct is a share of US usage,
+    # so scale by the USA's global share to put states on the same sample basis.
+    usa_share = {
+        m: overall[(m, "country", "USA")].get("usage_pct")
+        for m in ("2026-04", "2026-05")
+    }
+
+    def state_global_share(month, code):
+        v = overall[(month, "subregion", code)].get("usage_pct")
+        if v is None or usa_share[month] is None:
+            return None
+        return v * usa_share[month] / 100.0
+
     states = []
     for code in sorted(US_STATE_META.keys()):
         if ("2026-05", "subregion", code) not in overall:
@@ -370,6 +421,12 @@ def main():
         fips, name, region = US_STATE_META[code]
         m_apr = pack_metrics(overall[("2026-04", "subregion", code)])
         m_may = pack_metrics(overall[("2026-05", "subregion", code)])
+        sample = build_sample(
+            state_global_share("2026-04", code),
+            state_global_share("2026-05", code),
+            detail_nodes[("2026-04", "subregion", code)],
+            detail_nodes[("2026-05", "subregion", code)],
+        )
         states.append({
             "id": code,
             "abbr": code.split("-")[1],
@@ -379,6 +436,7 @@ def main():
             "m2026_04": m_apr,
             "m2026_05": m_may,
             "delta": compute_deltas(m_apr, m_may),
+            "sample": sample,
             "soc": top_list("subregion", code, "soc_occupation", "1", 8),
             "soc_detailed": top_list("subregion", code, "soc_occupation", "0", 6),
             "requests": top_list("subregion", code, "request", "2", 8),
@@ -405,6 +463,15 @@ def main():
                 "delta": "value(May 2026) - value(April 2026)",
             },
             "sample_raw_rows": sample_rows,
+            "sample_size": {
+                "basis": "Share of all sampled Claude.ai conversations (global %), from usage_pct; US states = state share of US usage x USA share of global usage.",
+                "tiers": {"robust": ">= 0.5%", "moderate": "0.1% to 0.5%", "thin": "< 0.1%"},
+                "detail_nodes": "Count of fine-grained request categories (request, hierarchy level 0) published for the geography; categories below the privacy floor are suppressed.",
+                "global_detail_nodes": {
+                    "m2026_04": detail_nodes[("2026-04", "global", "GLOBAL")],
+                    "m2026_05": detail_nodes[("2026-05", "global", "GLOBAL")],
+                },
+            },
         },
         "artifact_catalog": ARTIFACT_CATALOG,
         "global": global_obj,

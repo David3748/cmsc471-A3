@@ -20,7 +20,8 @@
         selectedArtifact: "code_fix_or_debug",
         scatterX: "aui",
         scatterY: "auto",
-        activeStory: "global-divide"
+        activeStory: "global-divide",
+        showSample: true         // hatch / hollow thin-sample geographies across views
       };
     }
 

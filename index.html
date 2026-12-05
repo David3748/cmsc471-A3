@@ -16,12 +16,105 @@
 </head>
 <body>
   <div class="page-shell">
+    <!-- 0. Lead story: scroll-driven visual essay on the Automation Paradox -->
+    <article id="essay" class="essay" aria-label="The Automation Paradox, a short visual essay">
+      <header class="essay-hero">
+        <p class="essay-kicker">A visual essay &middot; Anthropic Economic Index, May 2026</p>
+        <h1 class="essay-title">The places that use AI most hand it the least</h1>
+        <p class="essay-dek">
+          Where Claude is part of everyday work, people work alongside it. Where it is newest, they hand it whole tasks. Eight short steps through the data, then the full atlas is yours.
+        </p>
+        <div class="essay-hero-actions">
+          <a class="essay-start-btn" href="#essay-scrolly">Start reading <span aria-hidden="true">&darr;</span></a>
+          <button type="button" class="essay-skip-btn" data-essay-skip>Skip to the atlas</button>
+        </div>
+        <p class="essay-byline">CMSC471 &middot; 121 countries &amp; 51 US states and D.C. &middot; 1.64M rows of the June 2026 &ldquo;Cadences&rdquo; release</p>
+      </header>
+
+      <div id="essay-scrolly" class="essay-scrolly">
+        <figure class="essay-figure">
+          <div class="essay-graphic"></div>
+        </figure>
+
+        <div class="essay-steps">
+          <section class="essay-step" data-step="0">
+            <div class="essay-card">
+              <p class="essay-step-kicker">A 90-fold gap</p>
+              <p>Per working-age person, Australians use Claude about <strong>90 times</strong> as much as Tanzanians: 6.40&times; their population share against 0.07&times;. The United States sits at 3.87&times;.</p>
+            </div>
+          </section>
+          <section class="essay-step" data-step="1">
+            <div class="essay-card">
+              <p class="essay-step-kicker">Now color by how people use it</p>
+              <p>Some conversations are <em>automation</em>: Claude is handed a task and returns the result. Others are <em>augmentation</em>: people iterate, check and learn with it.</p>
+              <p><span class="essay-chip is-auto">Orange</span> leans toward automation, <span class="essay-chip is-aug">purple</span> toward augmentation. The orange collects where use is lowest: Norway automates 41% of conversations, Zimbabwe 58%.</p>
+            </div>
+          </section>
+          <section class="essay-step" data-step="2">
+            <div class="essay-card">
+              <p class="essay-step-kicker">One chart, two measures</p>
+              <p>Each dot is a country. Use per person runs left to right; automation share runs bottom to top. The cloud slopes down: across 121 countries, <strong>r&nbsp;=&nbsp;&minus;0.73</strong>.</p>
+              <p>The more a country uses Claude, the less of that use is pure delegation.</p>
+            </div>
+          </section>
+          <section class="essay-step" data-step="3">
+            <div class="essay-card">
+              <p class="essay-step-kicker">The paradox at its sharpest</p>
+              <p><strong>Norway</strong> uses Claude at 4&times; its population share and automates 41% of conversations, the lowest share anywhere. <strong>Zimbabwe</strong> uses it at 0.2&times; and automates 58%, the highest.</p>
+              <p>You might expect the heaviest users to delegate the most. They delegate the least.</p>
+            </div>
+          </section>
+          <section class="essay-step" data-step="4">
+            <div class="essay-card">
+              <p class="essay-step-kicker">How much data is behind each dot?</p>
+              <p>Now each dot&rsquo;s area is its share of all sampled conversations, and thin samples (under 0.1% each) are drawn hollow.</p>
+              <p><strong>Seven of the ten most automated countries are thin.</strong> Together, all 45 thin countries hold about 2% of the conversations. Small samples swing to the extremes, so maybe the slope is just noise.</p>
+            </div>
+          </section>
+          <section class="essay-step" data-step="5">
+            <div class="essay-card">
+              <p class="essay-step-kicker">It isn&rsquo;t noise</p>
+              <p>Set the thin samples aside and refit. Across the 76 well-sampled countries the line barely moves: <strong>r&nbsp;=&nbsp;&minus;0.74</strong>.</p>
+              <p>India, with 7% of all conversations, sits right on it: 0.30&times; use per person, 52% automation.</p>
+            </div>
+          </section>
+          <section class="essay-step" data-step="6">
+            <div class="essay-card">
+              <p class="essay-step-kicker">It holds inside one country, too</p>
+              <p>US states share a language, prices and the same product, yet the pattern repeats. <strong>D.C.</strong> uses Claude at 3.3&times; and automates 45.5%; <strong>South Carolina</strong>, at 0.5&times;, automates 53.5%.</p>
+              <p>Among the 32 well-sampled states, <strong>r&nbsp;=&nbsp;&minus;0.72</strong>.</p>
+            </div>
+          </section>
+          <section class="essay-step" data-step="7">
+            <div class="essay-card">
+              <p class="essay-step-kicker">What delegation buys</p>
+              <p>Delegated tasks are bigger. In Zimbabwe, work that would take a person 6.7 hours takes about 32 minutes with Claude, a <strong>12.5&times; speedup</strong>; in Norway it is 5.2&times;.</p>
+              <p>The data can&rsquo;t say why. One reading: where AI is new, people bring it discrete jobs to finish; where it&rsquo;s routine, they think with it.</p>
+            </div>
+          </section>
+        </div>
+      </div>
+
+      <footer class="essay-handoff" id="essay-handoff">
+        <p class="essay-step-kicker">Your turn</p>
+        <h2 class="essay-handoff-title">Find your own place in the pattern</h2>
+        <p class="essay-handoff-text">
+          The atlas below links a map, a dossier for every country and state, and five charts. Hatched and hollow marks flag thin samples throughout.
+        </p>
+        <div class="essay-handoff-actions">
+          <button type="button" class="essay-start-btn" data-essay-explore>Explore the paradox in the atlas <span aria-hidden="true">&rarr;</span></button>
+          <button type="button" class="essay-skip-btn" data-essay-tour>Or take the five-story tour</button>
+        </div>
+      </footer>
+    </article>
+
+    <button type="button" id="essay-skip-float" class="essay-skip-float" data-essay-skip hidden>Skip to the atlas <span aria-hidden="true">&darr;</span></button>
     <!-- 1. Compact Editorial Masthead -->
-    <header class="masthead">
+    <header id="atlas" class="masthead">
       <div class="masthead-inner">
         <div class="masthead-copy">
           <p class="eyebrow">CMSC471 &middot; Interactive Explorable Atlas &middot; Anthropic Economic Index (June 2026)</p>
-          <h1 class="display-title">The Geography of AI Work</h1>
+          <h2 class="display-title">The Geography of AI Work</h2>
           <p class="masthead-subtitle">
             Headline adoption rankings hide how differently AI is used around the world. Explore how Claude reshapes work, coursework, autonomy, time compression, and concrete outputs across 121 countries and 51 US states &amp; D.C.
           </p>
@@ -50,6 +143,7 @@
       <nav class="section-nav" aria-label="Jump to section">
         <span class="section-nav-label">Sections</span>
         <div class="section-nav-links">
+          <a class="section-nav-link" href="#essay">Story</a>
           <a class="section-nav-link" href="#hero-stage">Atlas</a>
           <a class="section-nav-link" href="#lens-scatter">Paradox</a>
           <a class="section-nav-link" href="#lens-ternary">Triangle</a>
@@ -270,12 +364,19 @@
           <div class="method-block">
             <h4>Transformations, Schema &amp; Derived Metrics</h4>
             <ul class="method-list">
-              <li><span class="mono">scripts/build_data.py</span> pivots <span class="mono">1,636,573</span> long-format rows into a <span class="mono">620 KB</span> static JSON (<span class="mono">data/aei_atlas.json</span>) combining <span class="mono">overall</span> metrics, 20 artifact shares, and top <span class="mono">soc_occupation</span>, <span class="mono">request</span>, and <span class="mono">onet</span> breakdowns.</li>
+              <li><span class="mono">scripts/build_data.py</span> pivots <span class="mono">1,636,573</span> long-format rows into a <span class="mono">640 KB</span> static JSON (<span class="mono">data/aei_atlas.json</span>) combining <span class="mono">overall</span> metrics, 20 artifact shares, per-place sample size, and top <span class="mono">soc_occupation</span>, <span class="mono">request</span>, and <span class="mono">onet</span> breakdowns.</li>
               <li><span class="mono">speedup</span> = (<span class="mono">human_only_time_mean * 60</span>) / <span class="mono">human_with_ai_time_mean</span></li>
               <li><span class="mono">edu_gap</span> = <span class="mono">ai_education_years_mean</span> &minus; <span class="mono">human_education_years_mean</span></li>
               <li><span class="mono">delta</span> = <span class="mono">value(May 2026)</span> &minus; <span class="mono">value(April 2026)</span></li>
             </ul>
           </div>
+        </div>
+
+        <div class="method-block method-block-sample">
+          <h4>Sample Size &amp; Reliability</h4>
+          <p>
+            The release publishes shares, not raw conversation counts, so each place&rsquo;s <span class="mono">usage_pct</span> (its share of all sampled conversations) is the sample-size signal. US state shares are of US usage, so <span class="mono">scripts/build_data.py</span> multiplies them by the USA&rsquo;s global share to put states and countries on one scale. Places under <strong>0.1%</strong> of conversations are flagged <em>thin</em> (45 of 121 countries, 19 of 51 states in May): hatched on the map, hollow in the scatter and triangle, dashed in the Apr&rarr;May pulse, with a reliability note in the dossier. For Apr&rarr;May changes the thinner month governs; 7 countries have no April data. The dossier also counts how many of ~1,000 fine-grained request categories cleared Anthropic&rsquo;s privacy floor for each place, a second view of data depth. Thin places hold the most extreme automation shares (7 of the top 10), yet the adoption&ndash;automation correlation is unchanged without them (<span class="mono">r = &minus;0.74</span>, 76 countries; <span class="mono">&minus;0.72</span>, 32 states).
+          </p>
         </div>
 
         <div class="sample-rows-block">
@@ -321,6 +422,7 @@
   <script src="js/pulse.js"></script>
   <script src="js/artifacts.js"></script>
   <script src="js/compression.js"></script>
+  <script src="js/essay.js"></script>
   <script src="js/main.js"></script>
 </body>
 </html>

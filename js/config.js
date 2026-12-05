@@ -63,7 +63,7 @@
       unit: "%",
       scaleType: "diverging",
       center: 50,
-      interpolator: (t) => d3.interpolatePuOr(1 - (0.1 + t * 0.8)), // teal/purple=augmentation, orange=automation
+      interpolator: (t) => d3.interpolatePuOr(0.1 + t * 0.8), // purple = augmentation, orange = automation
       deltaInterpolator: (t) => d3.interpolatePRGn(1 - t),
       format: (v) => (v == null || isNaN(v) ? "—" : `${v.toFixed(1)}%`),
       formatDelta: (v) => (v == null || isNaN(v) ? "—" : `${v >= 0 ? "+" : ""}${v.toFixed(1)} pp`),
@@ -367,6 +367,68 @@
     return { scale, domain: [min, max === min ? min + 1 : max], isDiverging: false, isLog: false, meta };
   }
 
+  // ---------------------------------------------------------------------------
+  // Sample size / reliability. The release publishes no raw counts, so each
+  // geography's share of ALL sampled conversations (global %) is the signal.
+  // US states are rescaled onto the same global basis in build_data.py.
+  // ---------------------------------------------------------------------------
+  const SAMPLE_TIERS = {
+    robust: { id: "robust", label: "Robust sample", short: "Robust", floor: 0.5, rule: "≥ 0.5% of sampled conversations" },
+    moderate: { id: "moderate", label: "Moderate sample", short: "Moderate", floor: 0.1, rule: "0.1–0.5% of sampled conversations" },
+    thin: { id: "thin", label: "Thin sample", short: "Thin", floor: 0, rule: "< 0.1% of sampled conversations" }
+  };
+
+  function tierForShare(share) {
+    if (share == null || isNaN(share)) return null;
+    if (share >= SAMPLE_TIERS.robust.floor) return "robust";
+    if (share >= SAMPLE_TIERS.moderate.floor) return "moderate";
+    return "thin";
+  }
+
+  // Returns { share, tier, tierMeta, nodes } for the period on screen.
+  // For Apr → May deltas the weaker of the two months governs reliability.
+  function getSampleInfo(item, period) {
+    const s = item && item.sample;
+    if (!s) return { share: null, tier: null, tierMeta: null, nodes: null };
+    let share;
+    let nodes;
+    if (period === "delta") {
+      const a = s.m2026_04;
+      const m = s.m2026_05;
+      share = a == null || m == null ? null : Math.min(a, m);
+      nodes = Math.min(s.detail_nodes?.m2026_04 ?? 0, s.detail_nodes?.m2026_05 ?? 0);
+    } else {
+      const key = period === "m2026_04" ? "m2026_04" : "m2026_05";
+      share = s[key];
+      nodes = s.detail_nodes?.[key] ?? null;
+    }
+    const tier = share == null ? "thin" : tierForShare(share);
+    return { share, tier, tierMeta: SAMPLE_TIERS[tier], nodes };
+  }
+
+  // Thin = has data for the period but under the 0.1% floor. Geographies with no
+  // data at all (e.g. no April release) are already drawn as "no data".
+  function isThinSample(item, period) {
+    const info = getSampleInfo(item, period);
+    return info.tier === "thin" && info.share != null;
+  }
+
+  function formatSampleShare(share) {
+    if (share == null || isNaN(share)) return "no April data";
+    if (share >= 1) return `${share.toFixed(1)}%`;
+    if (share >= 0.1) return `${share.toFixed(2)}%`;
+    return `${share.toFixed(share < 0.01 ? 3 : 2)}%`;
+  }
+
+  // "about 1 in 2,500 sampled conversations"
+  function formatSampleOneIn(share) {
+    if (share == null || isNaN(share) || share <= 0) return null;
+    const n = 100 / share;
+    if (n < 10) return `about 1 in ${n.toFixed(1).replace(/\.0$/, "")}`;
+    const mag = Math.pow(10, Math.floor(Math.log10(n)) - 1);
+    return `about 1 in ${(Math.round(n / mag) * mag).toLocaleString("en-US")}`;
+  }
+
   function getRegionColor(region, scope) {
     if (scope === "us") return US_REGION_COLORS[region] || "#64605A";
     return WORLD_REGION_COLORS[region] || "#64605A";
@@ -383,6 +445,12 @@
     getMetricValue,
     formatMetricValue,
     buildColorScale,
-    getRegionColor
+    getRegionColor,
+    SAMPLE_TIERS,
+    tierForShare,
+    getSampleInfo,
+    isThinSample,
+    formatSampleShare,
+    formatSampleOneIn
   };
 })();

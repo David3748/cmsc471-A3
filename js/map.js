@@ -137,6 +137,27 @@
       .style("display", "block")
       .style("user-select", "none");
 
+    // Diagonal hatch for thin-sample geographies: paired dark + light strokes so
+    // it reads on both pale and saturated fills.
+    const hatchId = `aei-thin-hatch-${Math.random().toString(36).slice(2, 8)}`;
+    const hatchPattern = mapSvg
+      .append("defs")
+      .append("pattern")
+      .attr("id", hatchId)
+      .attr("patternUnits", "userSpaceOnUse")
+      .attr("width", 5)
+      .attr("height", 5)
+      .attr("patternTransform", "rotate(45)");
+    hatchPattern
+      .append("line")
+      .attr("x1", 0.6).attr("y1", 0).attr("x2", 0.6).attr("y2", 5)
+      .attr("stroke", "#1A1918").attr("stroke-opacity", 0.5).attr("stroke-width", 0.9);
+    hatchPattern
+      .append("line")
+      .attr("x1", 1.6).attr("y1", 0).attr("x2", 1.6).attr("y2", 5)
+      .attr("stroke", "#FFFFFF").attr("stroke-opacity", 0.55).attr("stroke-width", 0.9);
+    const hatchFill = `url(#${hatchId})`;
+
     const zoomLayer = mapSvg.append("g").attr("class", "aei-map-zoom-layer");
     const worldLayer = zoomLayer.append("g").attr("class", "aei-world-layer");
     const usLayer = zoomLayer.append("g").attr("class", "aei-us-layer");
@@ -436,6 +457,20 @@
           return item ? item.id : "";
         });
 
+      // Thin-sample hatch overlay (non-interactive, toggled per render)
+      worldLayer
+        .append("g")
+        .attr("class", "aei-world-hatch")
+        .style("pointer-events", "none")
+        .selectAll("path.aei-hatch")
+        .data(worldFeatures.filter((f) => store.getCountryByNum(f.id)))
+        .join("path")
+        .attr("class", "aei-hatch")
+        .attr("d", worldPath)
+        .attr("fill", hatchFill)
+        .attr("stroke", "none")
+        .attr("display", "none");
+
       // Microstate / city-state markers
       const microItems = store
         .getItems("world")
@@ -460,6 +495,14 @@
         .attr("r", 6)
         .attr("stroke", "#FAF8F4")
         .attr("stroke-width", 1.5);
+
+      microNodes
+        .append("circle")
+        .attr("class", "aei-microstate-hatch")
+        .attr("r", 5.2)
+        .attr("fill", hatchFill)
+        .attr("display", "none")
+        .style("pointer-events", "none");
 
       // Clean label + subtle leader for Singapore (SGP)
       microNodes
@@ -553,6 +596,19 @@
           return item ? item.id : "";
         })
         .style("cursor", "pointer");
+
+      usLayer
+        .append("g")
+        .attr("class", "aei-us-hatch")
+        .style("pointer-events", "none")
+        .selectAll("path.aei-hatch")
+        .data(usFeatures)
+        .join("path")
+        .attr("class", "aei-hatch")
+        .attr("d", usPath)
+        .attr("fill", hatchFill)
+        .attr("stroke", "none")
+        .attr("display", "none");
 
       // Centroid labels for larger states (skipping the 9 East Coast inset states)
       const stateLabelsG = usLayer
@@ -651,6 +707,16 @@
           .attr("rx", 6);
 
         tileG
+          .append("rect")
+          .attr("class", "aei-inset-hatch")
+          .attr("width", insetColW)
+          .attr("height", tileH)
+          .attr("rx", 6)
+          .attr("fill", hatchFill)
+          .attr("display", "none")
+          .style("pointer-events", "none");
+
+        tileG
           .append("text")
           .attr("class", "aei-inset-abbr")
           .attr("x", 10)
@@ -743,11 +809,25 @@
             <span>Rank: <strong style="color:#1A1918;">${rankStr}</strong></span>
             <span>Apr → May: <strong style="color:${deltaVal > 0 ? "#1D7874" : deltaVal < 0 ? "#C85A32" : "#1A1918"};">${deltaStr}</strong></span>
           </div>
+          ${sampleTooltipLine(item, period)}
           <div style="font-size:10px;color:#8A847C;border-top:1px solid #EAE6DE;padding-top:4px;">
             Click to inspect · Shift-click to compare${extraHint}
           </div>
         </div>
       `;
+    }
+
+    function sampleTooltipLine(item, period) {
+      const info = AEI_CONFIG.getSampleInfo(item, period);
+      if (!info.tier) return "";
+      const color = info.tier === "thin" ? "#C85A32" : info.tier === "moderate" ? "#9C6B21" : "#1D7874";
+      const shareStr = period === "delta" && info.share == null
+        ? "no April data"
+        : `${AEI_CONFIG.formatSampleShare(info.share)} of sampled conversations`;
+      return `<div style="display:flex;align-items:center;justify-content:space-between;gap:10px;font-size:10.5px;color:#64605A;margin-bottom:6px;">
+            <span>Sample: ${shareStr}</span>
+            <span style="font-weight:700;color:${color};white-space:nowrap;">${info.tierMeta.short}</span>
+          </div>`;
     }
 
     function contrastTextColor(bgColor) {
@@ -789,6 +869,9 @@
       const animateFill =
         !scopeChanged &&
         (changed.has("metric") || changed.has("period") || changed.has("activeStory"));
+
+      const isHatched = (item) =>
+        Boolean(item) && state.showSample !== false && AEI_CONFIG.isThinSample(item, period);
 
       const fillForItem = (item) => {
         if (!item) return "#EAE6DE";
@@ -924,6 +1007,18 @@
         microGroups
           .filter((d) => d.id === hoveredId || d.id === compareId || d.id === selectedId)
           .raise();
+
+        // Thin-sample hatching
+        worldLayer
+          .selectAll("g.aei-world-hatch path.aei-hatch")
+          .attr("display", (f) => (isHatched(store.getCountryByNum(f.id)) ? null : "none"))
+          .attr("opacity", (f) => {
+            const item = store.getCountryByNum(f.id);
+            return item && store.isActive(item.id) ? 1 : 0.25;
+          });
+        microGroups
+          .select("circle.aei-microstate-hatch")
+          .attr("display", (d) => (isHatched(d) ? null : "none"));
       } else {
         // US STATES VIEW
         const states = usLayer.selectAll("path.aei-state");
@@ -967,6 +1062,19 @@
             return rank(a) - rank(b);
           })
           .raise();
+
+        // Thin-sample hatching
+        usLayer
+          .selectAll("g.aei-us-hatch path.aei-hatch")
+          .attr("display", (f) => (isHatched(store.getStateByFips(f.id)) ? null : "none"))
+          .attr("opacity", (f) => {
+            const item = store.getStateByFips(f.id);
+            return item && store.isActive(item.id) ? 1 : 0.25;
+          });
+        usLayer
+          .selectAll("g.aei-inset-tile")
+          .select("rect.aei-inset-hatch")
+          .attr("display", (d) => (isHatched(d) ? null : "none"));
 
         // Update state abbreviation label contrast & brush opacity
         usLayer.selectAll("text.aei-state-label").each(function (f) {
@@ -1303,6 +1411,27 @@
       }
     }
 
+    // Sample-size legend line (hatching key + toggle)
+    const sampleNoteEl = document.createElement("div");
+    sampleNoteEl.className = "atlas-sample-note";
+    legendEl.appendChild(sampleNoteEl);
+
+    function renderSampleNote(state) {
+      const items = store.getItems(state.scope);
+      const thin = items.filter((d) => AEI_CONFIG.isThinSample(d, state.period)).length;
+      const noun = state.scope === "us" ? "states" : "countries";
+      const on = state.showSample !== false;
+      const basis = state.period === "delta" ? " in either month" : "";
+      sampleNoteEl.innerHTML = `
+        <span class="sample-key-swatch${on ? "" : " is-off"}" aria-hidden="true"></span>
+        <span class="sample-note-text"><strong>Hatched = thin sample:</strong> under 0.1% of all sampled conversations${basis} (${thin} of ${items.length} ${noun}). Extreme values there can be noise.</span>
+        <button type="button" class="sample-toggle" aria-pressed="${on}">${on ? "Hide hatching" : "Show hatching"}</button>
+      `;
+      sampleNoteEl.querySelector(".sample-toggle").addEventListener("click", () => {
+        store.set({ showSample: !(store.state.showSample !== false) });
+      });
+    }
+
     // Live Top 5 / Bottom 5 Ranked Strip directly below legend
     const rankingsEl = document.createElement("div");
     rankingsEl.className = "atlas-rankings-strip";
@@ -1334,9 +1463,12 @@
         const valStr = AEI_CONFIG.formatMetricValue(entry.val, metric, period, catalog);
         const selCls = d.id === selectedId ? " is-selected" : "";
         const lowCls = isLow ? " is-low" : "";
-        return `<button type="button" class="rank-chip${selCls}${lowCls}" data-id="${d.id}" title="${d.name}: ${valStr} (Click to inspect · Shift-click to compare)">
+        const thin = state.showSample !== false && AEI_CONFIG.isThinSample(d, period);
+        const thinCls = thin ? " is-thin" : "";
+        const thinNote = thin ? " · thin sample, treat with caution" : "";
+        return `<button type="button" class="rank-chip${selCls}${lowCls}${thinCls}" data-id="${d.id}" title="${d.name}: ${valStr}${thinNote} (Click to inspect · Shift-click to compare)">
           <span class="rank-chip-num">#${rank}</span>
-          <span>${label}</span>
+          <span>${label}</span>${thin ? `<span class="rank-chip-thin" aria-label="thin sample"></span>` : ""}
           <span class="rank-chip-val">${valStr}</span>
         </button>`;
       };
@@ -1377,6 +1509,7 @@
       renderLegend(state);
       if (!changed || changed.size !== 1 || !changed.has("hoveredId")) {
         renderRegionStrip(state);
+        renderSampleNote(state);
         renderRankings(state);
       }
     });
@@ -1385,6 +1518,7 @@
       renderMap(store.state, new Set(["init"]));
       renderRegionStrip(store.state);
       renderLegend(store.state);
+      renderSampleNote(store.state);
       renderRankings(store.state);
     }
 

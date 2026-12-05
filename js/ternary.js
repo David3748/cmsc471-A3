@@ -365,18 +365,18 @@
         `<svg width="18" height="10" style="overflow:visible"><line x1="0" y1="5" x2="15" y2="5" stroke="#2B6CB0" stroke-width="1.6"/><polygon points="12,2 17,5 12,8" fill="#2B6CB0"/></svg><span>Coursework rise</span>`
       );
 
-    legend
-      .append("div")
-      .attr("class", "aei-ternary-legend-group")
-      .html(
-        `<span class="aei-ternary-legend-item"><svg width="14" height="14"><circle cx="7" cy="7" r="5" fill="#847e75" opacity="0.6"/></svg><span>Size = Per-Capita Usage (AUI)</span></span>`
-      );
+    const sizeLegend = legend.append("div").attr("class", "aei-ternary-legend-group");
 
     let currentNodes = [];
 
     function updateVisualStates(state) {
+      const showSample = state.showSample !== false;
       dotsG
         .selectAll("circle.aei-ternary-dot")
+        .attr("fill-opacity", (d) => (showSample && d.thin ? 0.16 : 1))
+        .attr("stroke-dasharray", (d) =>
+          showSample && d.thin && d.id !== state.selectedId && d.id !== state.compareId ? "2.2,1.6" : null
+        )
         .attr("opacity", (d) => {
           if (d.id === state.selectedId || d.id === state.compareId || d.id === state.hoveredId) return 1;
           return store.isActive(d.id) ? 0.88 : 0.15;
@@ -385,12 +385,19 @@
           if (d.id === state.selectedId) return "#1f1d1a";
           if (d.id === state.compareId) return "#c85a32";
           if (d.id === state.hoveredId) return "#1f1d1a";
-          return "#ffffff";
+          return showSample && d.thin ? d.color : "#ffffff";
         })
         .attr("stroke-width", (d) => {
           if (d.id === state.selectedId || d.id === state.compareId || d.id === state.hoveredId) return 2.2;
-          return 1;
+          return showSample && d.thin ? 1.3 : 1;
         });
+
+      sizeLegend.html(
+        `<span class="aei-ternary-legend-item"><svg width="26" height="16" aria-hidden="true"><circle cx="5" cy="10" r="3" fill="#847e75" opacity="0.7"/><circle cx="18" cy="8" r="7" fill="#847e75" opacity="0.7"/></svg><span>Size = share of sampled conversations</span></span>` +
+          (showSample
+            ? `<span class="aei-ternary-legend-item"><svg width="14" height="14" aria-hidden="true"><circle cx="7" cy="7" r="5" fill="#847e75" fill-opacity="0.16" stroke="#847e75" stroke-width="1.3" stroke-dasharray="2.2,1.6"/></svg><span>Hollow = thin sample</span></span>`
+            : "")
+      );
 
       arrowsG.selectAll("path.aei-ternary-arrow").attr("opacity", (d) => {
         if (d.id === state.selectedId || d.id === state.compareId || d.id === state.hoveredId) return 0.95;
@@ -529,6 +536,11 @@
           ptApr,
           ptMay,
           aui,
+          sample: window.AEI_CONFIG.getSampleInfo(item, state.period),
+          sizeShare: Math.max(
+            0.005,
+            window.AEI_CONFIG.getSampleInfo(item, dotPeriod).share || 0.01
+          ),
           cwDelta,
           wkDelta,
           color: window.AEI_CONFIG.getRegionColor(item.region, state.scope)
@@ -563,9 +575,13 @@
         driftBanner.classed("is-visible", false);
       }
 
-      const maxAui = d3.max(nodes, (d) => d.aui) || 5;
-      const rScale = d3.scaleSqrt().domain([0, maxAui]).range([4, 12]).clamp(true);
-      for (const n of nodes) n.r = rScale(n.aui);
+      // Dot area = share of sampled conversations (how much data backs the position)
+      const maxShare = d3.max(nodes, (d) => d.sizeShare) || 1;
+      const rScale = d3.scaleSqrt().domain([0, maxShare]).range([3, 12]).clamp(true);
+      for (const n of nodes) {
+        n.r = rScale(n.sizeShare);
+        n.thin = n.sample.tier === "thin";
+      }
       currentNodes = nodes;
 
       // Baseline crosshair marker ("Avg")
@@ -666,7 +682,7 @@
           };
           const html = `
             <div style="font-weight:700;margin-bottom:3px">${d.item.name}</div>
-            <div style="font-size:11px;color:#847e75;margin-bottom:5px">${d.item.region} · AUI ${d.aui.toFixed(2)}×</div>
+            <div style="font-size:11px;color:#847e75;margin-bottom:5px">${d.item.region} · AUI ${d.aui.toFixed(2)}× · Sample ${d.sample.share == null ? "n/a" : window.AEI_CONFIG.formatSampleShare(d.sample.share)} (${d.sample.tierMeta ? d.sample.tierMeta.short.toLowerCase() : "—"})</div>
             <div style="font-size:11.5px;display:grid;grid-template-columns:auto auto;gap:2px 10px">
               <span style="color:#7B3F8C;font-weight:600">Coursework:</span><span><strong>${d.pt.cw.toFixed(1)}%</strong>${fmtShift("coursework")}</span>
               <span style="color:#2B6CB0;font-weight:600">Work:</span><span><strong>${d.pt.wk.toFixed(1)}%</strong>${fmtShift("work")}</span>

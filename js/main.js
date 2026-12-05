@@ -485,6 +485,78 @@
     containerEl.appendChild(table);
   }
 
+  // ---------------------------------------------------------------------------
+  // Lead essay ↔ atlas handoff
+  // ---------------------------------------------------------------------------
+  function scrollToId(id, smooth) {
+    const el = document.getElementById(id);
+    if (!el) return;
+    const bar = document.getElementById("control-bar");
+    const barH = bar && el.compareDocumentPosition(bar) & Node.DOCUMENT_POSITION_PRECEDING ? bar.offsetHeight : 0;
+    const top = el.getBoundingClientRect().top + window.scrollY - barH - 8;
+    const reduce = window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
+    window.scrollTo({ top: Math.max(0, top), behavior: smooth && !reduce ? "smooth" : "instant" });
+  }
+
+  function wireEssay(store, { startTour, stopTour, skipEssay }) {
+    const essayEl = document.getElementById("essay");
+    if (!essayEl) return;
+
+    const views = window.AEI_VIEWS || {};
+    if (views.essay?.mount) {
+      try {
+        views.essay.mount(store, essayEl);
+      } catch (err) {
+        console.error("Failed to mount AEI_VIEWS.essay:", err);
+      }
+    }
+
+    document.querySelectorAll("[data-essay-skip]").forEach((btn) => {
+      btn.addEventListener("click", () => scrollToId("atlas", true));
+    });
+    essayEl.querySelectorAll("[data-essay-explore]").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        stopTour();
+        store.applyStory("automation-paradox");
+        scrollToId("story-bar", true);
+      });
+    });
+    essayEl.querySelectorAll("[data-essay-tour]").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        store.applyStory(window.AEI_CONFIG.STORY_PRESETS[0].id);
+        startTour();
+        scrollToId("story-bar", true);
+      });
+    });
+
+    // Floating "Skip to the atlas" pill while the reader is inside the scrolly
+    const floatBtn = document.getElementById("essay-skip-float");
+    const scrolly = document.getElementById("essay-scrolly");
+    const handoff = document.getElementById("essay-handoff");
+    if (floatBtn && scrolly && handoff) {
+      let raf = null;
+      const update = () => {
+        raf = null;
+        const vh = window.innerHeight;
+        const s = scrolly.getBoundingClientRect();
+        const h = handoff.getBoundingClientRect();
+        floatBtn.hidden = !(s.top < vh * 0.5 && h.top > vh * 0.85);
+      };
+      window.addEventListener(
+        "scroll",
+        () => {
+          if (!raf) raf = requestAnimationFrame(update);
+        },
+        { passive: true }
+      );
+      update();
+    }
+
+    if (skipEssay) {
+      requestAnimationFrame(() => requestAnimationFrame(() => scrollToId("atlas", false)));
+    }
+  }
+
   function mountAllViews(store) {
     const views = window.AEI_VIEWS || {};
     const safeMount = (name, fn) => {
@@ -747,11 +819,18 @@
         }
         syncControls(state, store, data);
       });
-      syncHashFromState(store.state);
+      // The hash is only written once the reader changes something, so a plain
+      // visit (or reload) still opens on the essay; shared links skip it.
       syncControls(store.state, store, data);
 
       // Mount all available visualization modules on window.AEI_VIEWS
       mountAllViews(store);
+
+      wireEssay(store, {
+        startTour,
+        stopTour,
+        skipEssay: Boolean(initialHashPatch)
+      });
     } catch (err) {
       console.error("Atlas bootstrap error:", err);
       showStatus(

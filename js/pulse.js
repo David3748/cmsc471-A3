@@ -71,6 +71,15 @@
       .aei-pulse-svg { display: block; width: 100%; height: auto; }
       .aei-pulse-row { cursor: pointer; transition: opacity 0.18s ease; }
       .aei-pulse-row:hover .aei-pulse-row-bg { fill: rgba(43, 108, 176, 0.06); }
+      .aei-pulse-sample-foot {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        margin-top: 8px;
+        font-size: 11px;
+        color: #64605A;
+      }
+      .aei-pulse-sample-foot svg { flex: 0 0 auto; }
       .aei-pulse-inline-note {
         font-size: 10.5px; font-weight: 600; font-style: italic;
         fill: #6e6962; pointer-events: none;
@@ -85,9 +94,9 @@
     if (scope === "us") {
       switch (metricId) {
         case "coursework":
-          return "<strong>The Semester Cliff:</strong> Between April and May 2026, US semester-system states (Indiana −10.1 pp, Alabama −9.5 pp, Michigan −9.1 pp, Mississippi −8.9 pp) plunged in coursework after finals, while quarter-system Pacific states (WA +0.1 pp, OR −0.1 pp, CA −1.5 pp) held steady.";
+          return "<strong>The Semester Cliff:</strong> Between April and May 2026, US semester-system states (Indiana −10.1 pp, Alabama −9.5 pp, Michigan −9.1 pp, Mississippi −8.4 pp) plunged in coursework after finals, while quarter-system Pacific states (WA +0.1 pp, OR −0.1 pp, CA −0.6 pp) held steady.";
         case "personal":
-          return "<strong>Post-Finals Pivot:</strong> As coursework ended across US campuses in May, everyday personal usage absorbed the shift — jumping +15.1 pp in Indiana and +11.1 pp in Alabama.";
+          return "<strong>Post-Finals Pivot:</strong> As coursework ended across US campuses in May, everyday personal usage absorbed the shift — rising +8.2 pp in Indiana and +6.7 pp in Alabama.";
         case "work":
           return "<strong>Work Share Shift:</strong> Professional work share rose in states transitioning from academic terms to summer internships and office work, while D.C. and several coastal hubs saw modest personal-use gains.";
         case "auto":
@@ -100,7 +109,7 @@
     } else {
       switch (metricId) {
         case "coursework":
-          return "<strong>Global Academic Calendars:</strong> While North American campuses wound down in May, European and Southern Hemisphere universities surged in coursework share — led by Norway (+5.4 pp), Australia (+4.8 pp), Belgium (+4.5 pp), and France (+3.9 pp).";
+          return "<strong>Global Academic Calendars:</strong> While North American campuses wound down in May, coursework share climbed across much of Europe — led by Belgium (+11.4 pp), Denmark (+7.4 pp), Romania (+6.1 pp), and Portugal (+5.9 pp). Tanzania&rsquo;s +11.3 pp rests on a thin sample.";
         case "personal":
           return "<strong>Personal Use Shifts:</strong> Countries finishing spring exams shifted toward personal exploration, while regions entering peak term months saw personal share contract.";
         case "work":
@@ -196,6 +205,10 @@
     wrap.appendChild(toolbar);
     wrap.appendChild(callout);
     wrap.appendChild(chartScroll);
+    const sampleFoot = document.createElement("div");
+    sampleFoot.className = "aei-pulse-sample-foot";
+    sampleFoot.innerHTML = `<svg width="34" height="12" aria-hidden="true"><line x1="1" y1="6" x2="24" y2="6" stroke="#9E3B1A" stroke-width="2.2" stroke-dasharray="3,2.5" stroke-opacity="0.8"/><circle cx="27" cy="6" r="4" fill="#FFFDF9" stroke="#9E3B1A" stroke-width="1.6"/></svg><span>Dashed stem, hollow dot = thin sample (under 0.1% of sampled conversations in either month). A big swing there may be noise.</span>`;
+    wrap.appendChild(sampleFoot);
     containerEl.appendChild(wrap);
 
     // Build metric pill buttons
@@ -259,6 +272,7 @@
       const avgDelta = baseline?.delta?.[activeMetric];
 
       callout.innerHTML = getCalloutText(scope, activeMetric);
+      sampleFoot.style.display = state.showSample !== false ? "" : "none";
       updateControls();
 
       // Gather valid rows
@@ -267,7 +281,8 @@
           const dv = d.delta?.[activeMetric];
           const apr = d.m2026_04?.[activeMetric];
           const may = d.m2026_05?.[activeMetric];
-          return { item: d, id: d.id, name: d.name, abbr: d.abbr || d.id, region: d.region, delta: dv, apr, may };
+          const sample = window.AEI_CONFIG.getSampleInfo(d, "delta");
+          return { item: d, id: d.id, name: d.name, abbr: d.abbr || d.id, region: d.region, delta: dv, apr, may, sample, thin: sample.tier === "thin" };
         })
         .filter((d) => d.delta != null && !isNaN(d.delta))
         .sort((a, b) => d3.descending(a.delta, b.delta));
@@ -407,6 +422,7 @@
         .attr("font-weight", "600");
 
       const rowMerge = rowEnter.merge(rowSel);
+      const showThin = state.showSample !== false;
 
       rowMerge
         .transition()
@@ -444,6 +460,7 @@
         .attr("x2", (d) => x(d.delta))
         .attr("stroke", (d) => (d.delta >= 0 ? POS_COLOR : NEG_COLOR))
         .attr("stroke-width", (d) => (d.id === state.selectedId || d.id === state.hoveredId ? 3.2 : 2.2))
+        .attr("stroke-dasharray", (d) => (showThin && d.thin ? "3,2.5" : null))
         .attr("stroke-opacity", 0.8);
 
       rowMerge.select(".aei-pulse-dot")
@@ -451,9 +468,11 @@
         .duration(320)
         .attr("cx", (d) => x(d.delta))
         .attr("r", (d) => (d.id === state.selectedId || d.id === state.hoveredId ? 5.5 : rowH < 21 ? 3.8 : 4.6))
-        .attr("fill", (d) => (d.delta >= 0 ? POS_COLOR : NEG_COLOR))
-        .attr("stroke", (d) => (d.id === state.selectedId ? "#1E1C1A" : "#FFFDF9"))
-        .attr("stroke-width", (d) => (d.id === state.selectedId ? 1.8 : 1.2));
+        .attr("fill", (d) => (showThin && d.thin ? "#FFFDF9" : d.delta >= 0 ? POS_COLOR : NEG_COLOR))
+        .attr("stroke", (d) =>
+          d.id === state.selectedId ? "#1E1C1A" : showThin && d.thin ? (d.delta >= 0 ? POS_COLOR : NEG_COLOR) : "#FFFDF9"
+        )
+        .attr("stroke-width", (d) => (d.id === state.selectedId ? 1.8 : showThin && d.thin ? 1.6 : 1.2));
 
       rowMerge.select(".aei-pulse-val")
         .transition()
@@ -472,7 +491,10 @@
           window.AEI_TOOLTIP.show(
             `<div style="font-weight:700;margin-bottom:3px;">${d.name} <span style="opacity:.65;font-weight:500;">(${d.region})</span></div>` +
             `<div style="font-size:12px;">${meta.shortLabel}: <strong style="color:${color}">${meta.formatDelta(d.delta)}</strong></div>` +
-            `<div style="font-size:11.5px;opacity:.82;margin-top:2px;">Apr 2026: ${aprStr} → May 2026: ${mayStr}</div>`,
+            `<div style="font-size:11.5px;opacity:.82;margin-top:2px;">Apr 2026: ${aprStr} → May 2026: ${mayStr}</div>` +
+            (d.sample.tier
+              ? `<div style="font-size:10.5px;margin-top:4px;color:${d.thin ? "#C85A32" : "#64605A"};">${d.sample.tierMeta.label} (${window.AEI_CONFIG.formatSampleShare(d.sample.share)} of conversations in its thinner month)${d.thin ? ": the change may be noise" : ""}</div>`
+              : ""),
             event
           );
         })
@@ -536,9 +558,10 @@
     const unsub = store.subscribe((state, changed) => {
       if (changed.has("init") || changed.has("scope") || changed.has("period") || changed.has("metric") ||
           changed.has("selectedId") || changed.has("compareId") || changed.has("hoveredId") ||
-          changed.has("brushedIds") || changed.has("regionFilter")) {
+          changed.has("brushedIds") || changed.has("regionFilter") || changed.has("showSample")) {
         // Lightweight highlight update if only hover/selection/brush changed
-        if (!changed.has("init") && !changed.has("scope") && !changed.has("period") && !changed.has("metric")) {
+        if (!changed.has("init") && !changed.has("scope") && !changed.has("period") && !changed.has("metric") && !changed.has("showSample")) {
+          const showThin = state.showSample !== false;
           updateControls();
           gRows.selectAll("g.aei-pulse-row").each(function (d) {
             if (!d) return;
@@ -549,10 +572,11 @@
               d.id === state.selectedId ? "rgba(43, 108, 176, 0.08)" :
               d.id === state.compareId ? "rgba(29, 120, 116, 0.07)" : "transparent"
             );
+            const hollow = showThin && d.thin;
             g.select(".aei-pulse-dot")
               .attr("r", d.id === state.selectedId || d.id === state.hoveredId ? 5.5 : 4.4)
-              .attr("stroke", d.id === state.selectedId ? "#1E1C1A" : "#FFFDF9")
-              .attr("stroke-width", d.id === state.selectedId ? 1.8 : 1.2);
+              .attr("stroke", d.id === state.selectedId ? "#1E1C1A" : hollow ? (d.delta >= 0 ? POS_COLOR : NEG_COLOR) : "#FFFDF9")
+              .attr("stroke-width", d.id === state.selectedId ? 1.8 : hollow ? 1.6 : 1.2);
           });
         } else {
           render();

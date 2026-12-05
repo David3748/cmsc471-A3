@@ -226,6 +226,24 @@
         font-size: 10px;
         color: #847e75;
       }
+      .aei-scatter-corr-robust {
+        background: #ffffff;
+        color: #1d7874;
+        border-color: rgba(29, 120, 116, 0.35);
+      }
+      .aei-scatter-sample-key {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 4px 12px;
+        width: 100%;
+        font-size: 10.5px;
+        color: #5c574f;
+      }
+      .aei-sample-key-item {
+        display: inline-flex;
+        align-items: center;
+        gap: 5px;
+      }
       .aei-scatter-quadrant-label {
         font-size: 10px;
         font-weight: 600;
@@ -336,6 +354,10 @@
     const ySelect = yGroup.append("select").attr("class", "aei-scatter-select").attr("aria-label", "Scatter Y Axis");
 
     const corrBadge = controlsRow.append("div").attr("class", "aei-scatter-corr").text("r = — · R² = —");
+    const corrRobustBadge = controlsRow
+      .append("div")
+      .attr("class", "aei-scatter-corr aei-scatter-corr-robust")
+      .attr("title", "Correlation recomputed after dropping thin-sample places (< 0.1% of sampled conversations)");
 
     for (const key of AXIS_CHOICES) {
       const meta = getMeta(key);
@@ -433,6 +455,7 @@
     // Legend row
     const legendRow = wrap.append("div").attr("class", "aei-scatter-legend");
     const regionsContainer = legendRow.append("div").attr("class", "aei-scatter-regions");
+    const sampleKey = legendRow.append("div").attr("class", "aei-scatter-sample-key");
     legendRow
       .append("div")
       .attr("class", "aei-scatter-hint")
@@ -501,6 +524,21 @@
         });
     }
 
+    function renderSampleKey(state) {
+      const on = state.showSample !== false;
+      const thinCount = currentPoints.filter((p) => p.thin).length;
+      sampleKey.html(`
+        <span class="aei-sample-key-item">
+          <svg width="30" height="16" aria-hidden="true"><circle cx="5" cy="10" r="3.5" fill="#847e75"/><circle cx="20" cy="8" r="7.5" fill="#847e75"/></svg>
+          <span>Dot area = share of sampled conversations</span>
+        </span>
+        ${on ? `<span class="aei-sample-key-item">
+          <svg width="16" height="16" aria-hidden="true"><circle cx="8" cy="8" r="5.5" fill="#847e75" fill-opacity="0.16" stroke="#847e75" stroke-width="1.3" stroke-dasharray="2.2,1.6"/></svg>
+          <span>Hollow = thin sample (&lt; 0.1%, ${thinCount} shown)</span>
+        </span>` : ""}
+      `);
+    }
+
     function updateBrushSummary(state) {
       if (!state.brushedIds || state.brushedIds.size === 0 || !currentPoints.length) {
         brushSummary.classed("is-visible", false);
@@ -529,8 +567,13 @@
     }
 
     function updateVisualStates(state) {
+      const showSample = state.showSample !== false;
       dotsG
         .selectAll("circle.aei-scatter-dot")
+        .attr("fill-opacity", (d) => (showSample && d.thin ? 0.16 : 1))
+        .attr("stroke-dasharray", (d) =>
+          showSample && d.thin && d.id !== state.selectedId && d.id !== state.compareId ? "2.2,1.6" : null
+        )
         .attr("opacity", (d) => {
           if (d.id === state.selectedId || d.id === state.compareId || d.id === state.hoveredId) return 1;
           return store.isActive(d.id) ? 0.86 : 0.15;
@@ -539,14 +582,15 @@
           if (d.id === state.selectedId) return "#1f1d1a";
           if (d.id === state.compareId) return "#c85a32";
           if (d.id === state.hoveredId) return "#1f1d1a";
-          return "#ffffff";
+          return showSample && d.thin ? d.color : "#ffffff";
         })
         .attr("stroke-width", (d) => {
           if (d.id === state.selectedId || d.id === state.compareId || d.id === state.hoveredId) return 2.2;
-          return 1;
+          return showSample && d.thin ? 1.3 : 1;
         });
 
       renderRegionsLegend(state);
+      renderSampleKey(state);
       updateBrushSummary(state);
     }
 
@@ -679,21 +723,26 @@
         if (xv == null || yv == null || isNaN(xv) || isNaN(yv)) continue;
         if (useLogX && xv <= 0) continue;
 
-        const usagePct =
-          window.AEI_CONFIG.getMetricValue(item, "usage_pct", isDelta ? "m2026_05" : period) || 0.05;
+        const sample = window.AEI_CONFIG.getSampleInfo(item, period);
+        const sizeShare =
+          (isDelta ? sample.share : null) ??
+          window.AEI_CONFIG.getSampleInfo(item, isDelta ? "m2026_05" : period).share ??
+          0.01;
         points.push({
           id: item.id,
           item,
           x: xv,
           y: yv,
-          usagePct: Math.max(0.01, usagePct),
+          sample,
+          sampleShare: Math.max(0.005, sizeShare),
+          thin: sample.tier === "thin",
           color: window.AEI_CONFIG.getRegionColor(item.region, state.scope)
         });
       }
 
-      const maxUsage = d3.max(points, (p) => p.usagePct) || 1;
-      const rScale = d3.scaleSqrt().domain([0, maxUsage]).range([4, 15]).clamp(true);
-      for (const p of points) p.r = rScale(p.usagePct);
+      const maxShare = d3.max(points, (p) => p.sampleShare) || 1;
+      const rScale = d3.scaleSqrt().domain([0, maxShare]).range([3.2, 15]).clamp(true);
+      for (const p of points) p.r = rScale(p.sampleShare);
       currentPoints = points;
 
       // Scales
@@ -888,6 +937,16 @@
         trendG.selectAll("line.aei-trend").remove();
       }
 
+      // Same fit without thin-sample places: does the pattern survive?
+      const robustPts = points.filter((p) => !p.thin);
+      const robustStats = robustPts.length < points.length ? computePearsonAndOLS(robustPts, useLogCorr) : null;
+      if (robustStats && state.showSample !== false) {
+        const rr = robustStats.r < 0 ? `−${Math.abs(robustStats.r).toFixed(2)}` : robustStats.r.toFixed(2);
+        corrRobustBadge.style("display", null).text(`Without thin samples: r = ${rr} (n = ${robustStats.n})`);
+      } else {
+        corrRobustBadge.style("display", "none");
+      }
+
       // Circles
       const dots = dotsG
         .selectAll("circle.aei-scatter-dot")
@@ -924,7 +983,7 @@
             <div style="font-size:11.5px;display:grid;grid-template-columns:auto auto;gap:2px 10px">
               <span>${xMeta.shortLabel}:</span><strong>${formatVal(d.x, xKey, period)}</strong>
               <span>${yMeta.shortLabel}:</span><strong>${formatVal(d.y, yKey, period)}</strong>
-              <span>Usage share:</span><strong>${d.usagePct.toFixed(2)}%</strong>
+              <span>Sample:</span><strong>${d.sample.share == null ? "no April data" : window.AEI_CONFIG.formatSampleShare(d.sample.share)} · ${d.sample.tierMeta ? d.sample.tierMeta.short : "—"}</strong>
             </div>
           `;
           window.AEI_TOOLTIP.show(html, event);
@@ -960,7 +1019,8 @@
         !changedSet.has("scope") &&
         !changedSet.has("period") &&
         !changedSet.has("scatterX") &&
-        !changedSet.has("scatterY");
+        !changedSet.has("scatterY") &&
+        !changedSet.has("showSample");
 
       if (onlyVisual) {
         if (changedSet.has("brushedIds") && state.brushSource !== "scatter" && state.brushedIds.size === 0) {
