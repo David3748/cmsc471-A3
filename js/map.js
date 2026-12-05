@@ -15,10 +15,106 @@
   // Microstates/city-states where we always render clickable point markers + optional label
   const LABELED_MICROSTATES = new Set(["SGP"]);
 
+  const MAP_STYLE_ID = "aei-map-styles";
+  function injectMapStyles() {
+    if (document.getElementById(MAP_STYLE_ID)) return;
+    const style = document.createElement("style");
+    style.id = MAP_STYLE_ID;
+    style.textContent = `
+      @keyframes aeiFocusPulse {
+        0% {
+          transform: scale(0.85);
+          opacity: 0.85;
+        }
+        70% {
+          transform: scale(1.75);
+          opacity: 0;
+        }
+        100% {
+          transform: scale(1.75);
+          opacity: 0;
+        }
+      }
+      @keyframes aeiInsetPulse {
+        0%, 100% {
+          stroke-opacity: 0.9;
+        }
+        50% {
+          stroke-opacity: 0.3;
+        }
+      }
+      .aei-focus-pulse {
+        transform-box: fill-box;
+        transform-origin: center;
+        animation: aeiFocusPulse 2.1s cubic-bezier(0.22, 1, 0.36, 1) infinite;
+      }
+      .aei-focus-inset-pulse {
+        animation: aeiInsetPulse 1.8s ease-in-out infinite;
+      }
+      .aei-region-strip {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        gap: 5px;
+        padding: 7px 10px 6px;
+        border-top: 1px solid #EAE6DE;
+        background: rgba(250, 248, 244, 0.72);
+      }
+      .aei-region-strip-label {
+        font-size: 10px;
+        font-weight: 700;
+        text-transform: uppercase;
+        letter-spacing: 0.05em;
+        color: #8A847C;
+        margin-right: 3px;
+      }
+      .aei-region-chip {
+        appearance: none;
+        display: inline-flex;
+        align-items: center;
+        gap: 5px;
+        padding: 3px 9px;
+        border-radius: 999px;
+        border: 1px solid #DFD9CE;
+        background: #FFFFFF;
+        color: #4A4640;
+        font-family: inherit;
+        font-size: 11px;
+        font-weight: 600;
+        line-height: 1.25;
+        cursor: pointer;
+        transition: background 0.14s ease, border-color 0.14s ease, color 0.14s ease, box-shadow 0.14s ease;
+      }
+      .aei-region-chip:hover {
+        background: #F4F0E8;
+        border-color: #C7BFAF;
+        color: #1A1918;
+      }
+      .aei-region-chip.is-active {
+        background: #1A1918;
+        border-color: #1A1918;
+        color: #FAF8F4;
+        box-shadow: 0 1px 3px rgba(26, 25, 24, 0.16);
+      }
+      .aei-region-dot {
+        width: 7px;
+        height: 7px;
+        border-radius: 50%;
+        flex-shrink: 0;
+      }
+      .aei-region-chip.is-active .aei-region-dot {
+        box-shadow: 0 0 0 1.5px rgba(250, 248, 244, 0.85);
+      }
+    `;
+    document.head.appendChild(style);
+  }
+
   function mount(store, { mapEl, legendEl }) {
     if (!mapEl || !legendEl) {
       throw new Error("AEI_VIEWS.map.mount requires { mapEl, legendEl }");
     }
+
+    injectMapStyles();
 
     // Ensure mapEl can host floating controls
     if (getComputedStyle(mapEl).position === "static") {
@@ -44,6 +140,13 @@
     const zoomLayer = mapSvg.append("g").attr("class", "aei-map-zoom-layer");
     const worldLayer = zoomLayer.append("g").attr("class", "aei-world-layer");
     const usLayer = zoomLayer.append("g").attr("class", "aei-us-layer");
+
+    // Inline Region Quick-Filter Strip directly below the map SVG (between map and legend)
+    const regionStripEl = document.createElement("div");
+    regionStripEl.className = "aei-region-strip";
+    regionStripEl.setAttribute("role", "group");
+    regionStripEl.setAttribute("aria-label", "Filter by region");
+    mapEl.appendChild(regionStripEl);
 
     // Floating mini controls in top-right of mapEl
     const controls = d3
@@ -123,6 +226,14 @@
       });
 
     mapSvg.call(zoom).on("dblclick.zoom", null); // reserve double-click for USA -> US scope
+
+    // Click empty ocean / non-feature space to clear active brush (without breaking zoom/pan drag)
+    mapSvg.on("click", (event) => {
+      if (event.defaultPrevented) return;
+      if (store.state.brushedIds && store.state.brushedIds.size > 0) {
+        store.clearBrush();
+      }
+    });
 
     btnZoomIn.on("click", () => {
       mapSvg.transition().duration(250).call(zoom.scaleBy, 1.5);
@@ -262,6 +373,10 @@
     let usProjection = null;
     let usPath = null;
     let usInsetMap = new Map(); // abbr -> { x, y, w, h, item }
+    let worldFocusG = null;
+    let usFocusG = null;
+    let worldFeatureById = new Map();
+    let usFeatureById = new Map();
 
     function ensureGeometry() {
       if (geometryReady || !store.topo.world || !store.topo.us) return;
@@ -317,6 +432,7 @@
         .attr("d", worldPath)
         .attr("data-id", (f) => {
           const item = store.getCountryByNum(f.id);
+          if (item) worldFeatureById.set(item.id, f);
           return item ? item.id : "";
         });
 
@@ -371,6 +487,11 @@
             .style("stroke-linejoin", "round")
             .text("SGP");
         });
+
+      worldFocusG = worldLayer
+        .append("g")
+        .attr("class", "aei-world-focus")
+        .style("pointer-events", "none");
 
       // --- US STATES ---
       const allStates = topojson.feature(
@@ -428,6 +549,7 @@
         .attr("d", usPath)
         .attr("data-id", (f) => {
           const item = store.getStateByFips(f.id);
+          if (item) usFeatureById.set(item.id, f);
           return item ? item.id : "";
         })
         .style("cursor", "pointer");
@@ -554,6 +676,11 @@
           .attr("font-size", "11px")
           .attr("font-weight", "700");
       });
+
+      usFocusG = usLayer
+        .append("g")
+        .attr("class", "aei-us-focus")
+        .style("pointer-events", "none");
 
       geometryReady = true;
     }
@@ -891,6 +1018,134 @@
             .attr("opacity", isFocus ? 0.95 : store.isActive(id) ? 0.65 : 0.15);
         });
       }
+
+      renderFocusRing(state);
+    }
+
+    function renderFocusRing(state) {
+      if (!geometryReady) return;
+      const { scope, selectedId } = state;
+      worldFocusG.selectAll("*").remove();
+      usFocusG.selectAll("*").remove();
+      if (!selectedId) return;
+
+      const selectedItem = store.getItem(selectedId, scope);
+      if (!selectedItem) return;
+
+      if (scope === "world") {
+        let pt = null;
+        if (Array.isArray(selectedItem.coords)) {
+          pt = worldProjection(selectedItem.coords);
+        } else {
+          const feat = worldFeatureById.get(selectedId);
+          if (feat) {
+            const c = worldPath.centroid(feat);
+            if (c && !isNaN(c[0]) && !isNaN(c[1])) pt = c;
+          }
+        }
+        if (!pt || isNaN(pt[0]) || isNaN(pt[1])) return;
+
+        const isMicro = !selectedItem.hasPolygon || selectedItem.isMicrostate;
+        const g = worldFocusG.append("g").attr("transform", `translate(${pt[0]}, ${pt[1]})`);
+
+        // Expanding animated pulse halo
+        g.append("circle")
+          .attr("class", "aei-focus-pulse")
+          .attr("r", isMicro ? 11 : 10)
+          .attr("fill", "none")
+          .attr("stroke", "#C85A32")
+          .attr("stroke-width", isMicro ? 2 : 1.6);
+
+        // Crisp double-ring around microstates (or subtle target ring for larger countries)
+        g.append("circle")
+          .attr("r", isMicro ? 10.5 : 7.5)
+          .attr("fill", "none")
+          .attr("stroke", "#FAF8F4")
+          .attr("stroke-width", 2.4)
+          .attr("opacity", 0.9);
+
+        g.append("circle")
+          .attr("r", isMicro ? 10.5 : 7.5)
+          .attr("fill", "none")
+          .attr("stroke", "#1A1918")
+          .attr("stroke-width", 1.3);
+      } else {
+        // US View: highlight state centroid and/or East Coast inset tile
+        const feat = usFeatureById.get(selectedId);
+        if (feat) {
+          const c = usPath.centroid(feat);
+          if (c && !isNaN(c[0]) && !isNaN(c[1])) {
+            let cx = c[0];
+            let cy = c[1];
+            if (selectedItem.abbr === "FL") cx += 8;
+            if (selectedItem.abbr === "LA") cx -= 5;
+            if (selectedItem.abbr === "MI") {
+              cx += 6;
+              cy += 10;
+            }
+            const g = usFocusG.append("g").attr("transform", `translate(${cx}, ${cy})`);
+            g.append("circle")
+              .attr("class", "aei-focus-pulse")
+              .attr("r", 12)
+              .attr("fill", "none")
+              .attr("stroke", "#C85A32")
+              .attr("stroke-width", 1.8);
+            g.append("circle")
+              .attr("r", 10)
+              .attr("fill", "none")
+              .attr("stroke", "#1A1918")
+              .attr("stroke-width", 1.2)
+              .attr("opacity", 0.7);
+          }
+        }
+
+        const insetBox = usInsetMap.get(selectedItem.abbr);
+        if (insetBox) {
+          usFocusG
+            .append("rect")
+            .attr("class", "aei-focus-inset-pulse")
+            .attr("x", insetBox.x - 3)
+            .attr("y", insetBox.y - 3)
+            .attr("width", insetBox.w + 6)
+            .attr("height", insetBox.h + 6)
+            .attr("rx", 8)
+            .attr("fill", "none")
+            .attr("stroke", "#C85A32")
+            .attr("stroke-width", 2);
+        }
+      }
+    }
+
+    function renderRegionStrip(state) {
+      const { scope, regionFilter } = state;
+      const regions =
+        scope === "us"
+          ? ["Northeast", "Midwest", "South", "West"]
+          : Object.keys(AEI_CONFIG.WORLD_REGION_COLORS);
+
+      const allBtn = `<button type="button" class="aei-region-chip${!regionFilter ? " is-active" : ""}" data-region="">All</button>`;
+      const regionBtns = regions
+        .map((reg) => {
+          const color = AEI_CONFIG.getRegionColor(reg, scope);
+          const active = regionFilter === reg ? " is-active" : "";
+          return `<button type="button" class="aei-region-chip${active}" data-region="${reg}" title="Isolate ${reg}"><span class="aei-region-dot" style="background:${color};"></span><span>${reg}</span></button>`;
+        })
+        .join("");
+
+      regionStripEl.innerHTML = `<span class="aei-region-strip-label">Region</span>${allBtn}${regionBtns}`;
+
+      regionStripEl.querySelectorAll(".aei-region-chip").forEach((btn) => {
+        btn.addEventListener("click", () => {
+          const reg = btn.getAttribute("data-region");
+          if (!reg) {
+            store.set({ regionFilter: null });
+          } else {
+            store.set({
+              regionFilter: reg === store.state.regionFilter ? null : reg
+            });
+          }
+        });
+      });
     }
 
     // =========================================================================
@@ -1121,12 +1376,14 @@
       renderMap(state, changed);
       renderLegend(state);
       if (!changed || changed.size !== 1 || !changed.has("hoveredId")) {
+        renderRegionStrip(state);
         renderRankings(state);
       }
     });
 
     if (store.data && store.topo.world && store.topo.us) {
       renderMap(store.state, new Set(["init"]));
+      renderRegionStrip(store.state);
       renderLegend(store.state);
       renderRankings(store.state);
     }

@@ -68,6 +68,15 @@ select {
   color: inherit;
 }
 
+a:focus-visible,
+button:focus-visible,
+input:focus-visible,
+select:focus-visible,
+[tabindex]:focus-visible {
+  outline: 2px solid var(--accent-terracotta);
+  outline-offset: 2px;
+}
+
 a {
   color: var(--accent-teal);
   text-decoration: underline;
@@ -461,6 +470,21 @@ a:hover {
   flex-direction: column;
   gap: 14px;
   min-width: 0;
+  transition: border-color 0.2s ease, box-shadow 0.2s ease;
+}
+
+.card:hover {
+  border-color: var(--border-strong);
+}
+
+#hero-stage,
+#lens-scatter,
+#lens-ternary,
+#lens-pulse,
+#lens-artifacts,
+#lens-compression,
+#methodology-section {
+  scroll-margin-top: 88px;
 }
 
 .card-header {
@@ -1148,5 +1172,181 @@ a:hover {
   .aei-map-controls button {
     padding: 3px 6px !important;
     font-size: 10.5px !important;
+  }
+}
+
+/* ---------- Quick-Jump Section Navigation ---------- */
+.section-nav {
+  max-width: var(--max-width);
+  margin: 16px auto 0;
+  padding-top: 12px;
+  border-top: 1px solid var(--border-sand);
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.section-nav-label {
+  font-family: var(--font-mono);
+  font-size: 10.5px;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: var(--ink-faint);
+  white-space: nowrap;
+}
+
+.section-nav-links {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+
+.section-nav-link {
+  display: inline-flex;
+  align-items: center;
+  padding: 3px 10px;
+  border-radius: var(--radius-pill);
+  border: 1px solid var(--border-sand);
+  background: var(--bg-card);
+  font-size: 12px;
+  font-weight: 500;
+  color: var(--ink-secondary);
+  text-decoration: none;
+  white-space: nowrap;
+  transition: border-color 0.15s ease, background-color 0.15s ease, color 0.15s ease;
+}
+
+.section-nav-link:hover {
+  border-color: var(--accent-terracotta);
+  background: #FFFDF9;
+  color: var(--ink);
+}
+
+/* ---------- Auto-Tour Stories Button ---------- */
+.tour-btn {
+  position: relative;
+  overflow: hidden;
+  appearance: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 5px 12px;
+  border-radius: var(--radius-pill);
+  border: 1px solid rgba(200, 90, 50, 0.4);
+  background: var(--bg-card);
+  color: var(--accent-terracotta);
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: background-color 0.15s ease, border-color 0.15s ease, color 0.15s ease, box-shadow 0.15s ease;
+}
+
+.tour-btn:hover {
+  background: var(--accent-terracotta-soft);
+  border-color: var(--accent-terracotta);
+}
+
+.tour-btn.is-playing {
+  background: var(--accent-terracotta);
+  border-color: var(--accent-terracotta);
+  color: #FFFFFF;
+  box-shadow: 0 0 0 3px rgba(200, 90, 50, 0.16);
+}
+
+.tour-btn-icon {
+  font-size: 10px;
+  line-height: 1;
+  letter-spacing: -0.05em;
+}
+
+.tour-progress {
+  position: absolute;
+  left: 0;
+  bottom: 0;
+  height: 2.5px;
+  width: 0%;
+  background: rgba(255, 255, 255, 0.85);
+  pointer-events: none;
+  opacity: 0;
+}
+
+.tour-btn.is-playing .tour-progress {
+  opacity: 1;
+  animation: aei-tour-progress 6.5s linear forwards;
+}
+
+@keyframes aei-tour-progress {
+  from { width: 0%; }
+  to { width: 100%; }
+}
+
+.story-bar.is-touring .story-pill.active {
+  box-shadow: 0 0 0 2px #FAF8F4, 0 0 0 4px rgba(200, 90, 50, 0.45);
+}
+
+/* ---------- Share View Button ---------- */
+.share-btn {
+  appearance: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 5px 11px;
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--border-sand);
+  background: var(--bg-card);
+  color: var(--ink-secondary);
+  font-size: 12px;
+  font-weight: 500;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: border-color 0.15s ease, background-color 0.15s ease, color 0.15s ease;
+}
+
+.share-btn:hover {
+  border-color: var(--accent-teal);
+  color: var(--ink);
+  background: #FFFDF9;
+}
+
+.share-btn.is-copied {
+  border-color: var(--accent-teal);
+  background: var(--accent-teal-soft);
+  color: var(--accent-teal);
+  font-weight: 600;
+}
+
+/* ---------- Atlas Region Filter Bar (rendered by map.js) ---------- */
+.atlas-region-bar {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+  padding: 6px 2px 2px;
+}
+
+.atlas-region-bar-label {
+  font-family: var(--font-mono);
+  font-size: 10.5px;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: var(--ink-muted);
+  margin-right: 4px;
+}
+
+@media (max-width: 640px) {
+  .section-nav {
+    margin-top: 12px;
+    padding-top: 10px;
+    gap: 6px;
+  }
+
+  .section-nav-link {
+    padding: 3px 8px;
+    font-size: 11.5px;
   }
 }

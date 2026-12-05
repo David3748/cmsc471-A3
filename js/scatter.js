@@ -226,6 +226,52 @@
         font-size: 10px;
         color: #847e75;
       }
+      .aei-scatter-quadrant-label {
+        font-size: 10px;
+        font-weight: 600;
+        letter-spacing: 0.02em;
+        fill: #8c857b;
+        opacity: 0.88;
+        pointer-events: none;
+        paint-order: stroke;
+        stroke: rgba(253, 252, 250, 0.9);
+        stroke-width: 3px;
+        stroke-linejoin: round;
+      }
+      .aei-scatter-brush-summary {
+        display: none;
+        align-items: center;
+        justify-content: space-between;
+        gap: 10px;
+        padding: 6px 11px;
+        border-radius: 8px;
+        background: #ebf4ff;
+        border: 1px solid #bfdbfe;
+        color: #1e3a5f;
+        font-size: 11.5px;
+        font-variant-numeric: tabular-nums;
+      }
+      .aei-scatter-brush-summary.is-visible {
+        display: flex;
+      }
+      .aei-scatter-brush-clear {
+        appearance: none;
+        border: 1px solid #93c5fd;
+        background: #ffffff;
+        color: #1e4e8c;
+        font-size: 11px;
+        font-weight: 600;
+        padding: 2px 9px;
+        border-radius: 999px;
+        cursor: pointer;
+        flex-shrink: 0;
+        transition: all 0.15s ease;
+      }
+      .aei-scatter-brush-clear:hover {
+        background: #1e4e8c;
+        color: #ffffff;
+        border-color: #1e4e8c;
+      }
     `;
     document.head.appendChild(style);
   }
@@ -344,6 +390,7 @@
     const gridYG = plotG.append("g").attr("class", "aei-scatter-grid");
 
     const refG = plotG.append("g").attr("clip-path", `url(#${clipId})`);
+    const quadrantG = plotG.append("g").attr("clip-path", `url(#${clipId})`);
     const trendG = plotG.append("g").attr("clip-path", `url(#${clipId})`);
 
     // Brush sits BENEATH interactive dots so users can hover/click dots AND drag empty space to brush
@@ -370,6 +417,18 @@
       .attr("font-size", "11px")
       .attr("font-weight", "600")
       .attr("fill", "#3d3a35");
+
+    // Brushed Cluster Summary Pill (directly below SVG)
+    const brushSummary = wrap.append("div").attr("class", "aei-scatter-brush-summary");
+    const brushSummaryText = brushSummary.append("span");
+    brushSummary
+      .append("button")
+      .attr("type", "button")
+      .attr("class", "aei-scatter-brush-clear")
+      .text("Clear")
+      .on("click", () => {
+        store.clearBrush();
+      });
 
     // Legend row
     const legendRow = wrap.append("div").attr("class", "aei-scatter-legend");
@@ -442,6 +501,33 @@
         });
     }
 
+    function updateBrushSummary(state) {
+      if (!state.brushedIds || state.brushedIds.size === 0 || !currentPoints.length) {
+        brushSummary.classed("is-visible", false);
+        return;
+      }
+      const brushedPts = currentPoints.filter((p) => state.brushedIds.has(p.id));
+      if (!brushedPts.length) {
+        brushSummary.classed("is-visible", false);
+        return;
+      }
+      const xKey = state.scatterX || "aui";
+      const yKey = state.scatterY || "auto";
+      const period = state.period || "m2026_05";
+      const meanX = d3.mean(brushedPts, (p) => p.x);
+      const meanY = d3.mean(brushedPts, (p) => p.y);
+      const overallMeanY = d3.mean(currentPoints, (p) => p.y);
+      const xMeta = getMeta(xKey);
+      const yMeta = getMeta(yKey);
+      const count = brushedPts.length;
+      const noun = count === 1 ? "region" : "regions";
+
+      brushSummaryText.html(
+        `<strong>Brushed: ${count} ${noun}</strong> · Mean ${xMeta.shortLabel}: <strong>${formatVal(meanX, xKey, period)}</strong> · Mean ${yMeta.shortLabel}: <strong>${formatVal(meanY, yKey, period)}</strong> <span style="opacity:0.82">(vs. Overall Mean ${yMeta.shortLabel}: ${formatVal(overallMeanY, yKey, period)})</span>`
+      );
+      brushSummary.classed("is-visible", true);
+    }
+
     function updateVisualStates(state) {
       dotsG
         .selectAll("circle.aei-scatter-dot")
@@ -461,6 +547,7 @@
         });
 
       renderRegionsLegend(state);
+      updateBrushSummary(state);
     }
 
     function renderSmartLabels(points, xScale, yScale, state) {
@@ -746,6 +833,29 @@
         .attr("y", (d) => d.ly)
         .text((d) => d.label);
       refSel.exit().remove();
+
+      // Editorial Quadrant Labels
+      const quadrants = [];
+      if (!isDelta && xKey === "aui" && yKey === "auto") {
+        quadrants.push(
+          { id: "q-tl", x: 8, y: 14, anchor: "start", text: "Lower Adoption · More Automated" },
+          { id: "q-br", x: innerW - 8, y: innerH - 8, anchor: "end", text: "Higher Adoption · More Augmented" }
+        );
+      } else if (!isDelta && xKey === "aui" && yKey === "speedup") {
+        quadrants.push(
+          { id: "q-tl", x: 8, y: 14, anchor: "start", text: "Lower Adoption · Highest Time Leverage" },
+          { id: "q-br", x: innerW - 8, y: innerH - 8, anchor: "end", text: "Higher Adoption · Everyday Workflows" }
+        );
+      }
+      quadrantG
+        .selectAll("text.aei-scatter-quadrant-label")
+        .data(quadrants, (d) => d.id)
+        .join("text")
+        .attr("class", "aei-scatter-quadrant-label")
+        .attr("x", (d) => d.x)
+        .attr("y", (d) => d.y)
+        .attr("text-anchor", (d) => d.anchor)
+        .text((d) => d.text);
 
       // OLS regression trend line & correlation badge
       const stats = computePearsonAndOLS(points, useLogCorr);

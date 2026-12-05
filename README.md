@@ -49,6 +49,11 @@ python3 scripts/build_data.py /path/to/aei_claude_ai_2026-06-26.csv
 
 ## Acknowledgements
 
-- **Data**: Maxim Massenkoff, Eva Lyubich, Szymon Sacher, Zoe Hitzig, Shaoyi Zhang, Ryan Heller, and Peter McCrory, *"Anthropic Economic Index report: Cadences"* (June 26, 2026), released under CC-BY at [anthropic.com/economic-index](https://www.anthropic.com/economic-index).
+- **Data**: Maxim Massenkoff, Eva Lyubich, Szymon Sacher, Zoe Hitzig, Shaoyi Zhang, Ryan Heller, and Peter McCrory, *"Anthropic Economic Index report: Cadences"* (June 26, 2026), released under CC-BY at [anthropic.com/economic-index](https://www.anthropic.com/economic-index) and [huggingface.co/datasets/Anthropic/EconomicIndex](https://huggingface.co/datasets/Anthropic/EconomicIndex).
 - **Map Geometries**: [world-atlas](https://github.com/topojson/world-atlas) (Natural Earth) and [us-atlas](https://github.com/topojson/us-atlas) (US Census Bureau).
 - **Libraries**: [D3.js v7](https://d3js.org/) and [topojson-client](https://github.com/topojson/topojson-client).
+- **Visualization Inspirations**: Interactive explorable essays discussed in CMSC471—Barry & Card's *Visualizing MBTA Data*, Harry Stevens' *Simulitis*, *The Pudding*, *New York Times Graphics*, and Anthropic's Economic Index visual reports.
+
+## Live Demo
+
+Published via GitHub Pages at: `https://david3748.github.io/cmsc471-A3/`

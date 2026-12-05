@@ -60,12 +60,23 @@
       .aei-pulse-callout strong { color: #1E1C1A; }
       .aei-pulse-chart-scroll {
         width: 100%; overflow-y: auto; border: 1px solid #EAE3D7; border-radius: 8px;
-        background: #FFFDF9;
+        background: #FFFDF9; position: relative;
       }
-      .aei-pulse-chart-scroll.is-tall { max-height: 540px; }
+      .aei-pulse-chart-scroll.is-tall { max-height: 520px; overflow-y: auto; }
+      .aei-pulse-sticky-head {
+        position: sticky; top: 0; z-index: 2;
+        background: #FFFDF9; border-bottom: 1px solid #EAE3D7;
+      }
+      .aei-pulse-axis-svg { display: block; width: 100%; height: auto; }
       .aei-pulse-svg { display: block; width: 100%; height: auto; }
       .aei-pulse-row { cursor: pointer; transition: opacity 0.18s ease; }
       .aei-pulse-row:hover .aei-pulse-row-bg { fill: rgba(43, 108, 176, 0.06); }
+      .aei-pulse-inline-note {
+        font-size: 10.5px; font-weight: 600; font-style: italic;
+        fill: #6e6962; pointer-events: none;
+        paint-order: stroke; stroke: rgba(255, 253, 249, 0.92); stroke-width: 3px;
+        stroke-linejoin: round;
+      }
     `;
     document.head.appendChild(style);
   }
@@ -155,9 +166,22 @@
     const callout = document.createElement("div");
     callout.className = "aei-pulse-callout";
 
-    // Scrollable SVG host
+    // Scrollable SVG host with sticky X-axis header
     const chartScroll = document.createElement("div");
     chartScroll.className = "aei-pulse-chart-scroll";
+
+    const stickyHead = document.createElement("div");
+    stickyHead.className = "aei-pulse-sticky-head";
+    chartScroll.appendChild(stickyHead);
+
+    const axisSvg = d3.select(stickyHead)
+      .append("svg")
+      .attr("class", "aei-pulse-axis-svg")
+      .attr("viewBox", "0 0 920 38");
+
+    const gAxisRoot = axisSvg.append("g").attr("transform", "translate(168,36)");
+    const gAxisTop = gAxisRoot.append("g").attr("class", "aei-pulse-axis-top");
+    const gAxisRef = gAxisRoot.append("g").attr("class", "aei-pulse-axis-ref");
 
     const svg = d3.select(chartScroll)
       .append("svg")
@@ -167,7 +191,7 @@
     const gGrid = gRoot.append("g").attr("class", "aei-pulse-grid");
     const gRef = gRoot.append("g").attr("class", "aei-pulse-ref");
     const gRows = gRoot.append("g").attr("class", "aei-pulse-rows");
-    const gAxisTop = gRoot.append("g").attr("class", "aei-pulse-axis-top");
+    const gAnnotations = gRoot.append("g").attr("class", "aei-pulse-annotations");
 
     wrap.appendChild(toolbar);
     wrap.appendChild(callout);
@@ -256,14 +280,17 @@
         rows = top.concat(bottom.filter((d) => !seen.has(d.id)));
       }
 
-      chartScroll.classList.toggle("is-tall", viewMode === "all" && rows.length > 26);
+      chartScroll.classList.toggle("is-tall", viewMode === "all" && rows.length > 18);
 
       const width = 920;
-      const margin = { top: 34, right: 78, bottom: 16, left: 168 };
+      const margin = { top: 8, right: 78, bottom: 16, left: 168 };
       const rowH = viewMode === "all" && rows.length > 35 ? 19 : 24;
       const innerW = width - margin.left - margin.right;
       const innerH = Math.max(120, rows.length * rowH);
       const height = margin.top + innerH + margin.bottom;
+
+      axisSvg.attr("viewBox", `0 0 ${width} 38`);
+      gAxisRoot.attr("transform", `translate(${margin.left},36)`);
 
       svg.attr("viewBox", `0 0 ${width} ${height}`);
       gRoot.attr("transform", `translate(${margin.left},${margin.top})`);
@@ -312,18 +339,26 @@
 
       // Average reference line
       gRef.selectAll("*").remove();
+      gAxisRef.selectAll("*").remove();
       if (avgDelta != null && !isNaN(avgDelta)) {
         const rx = x(avgDelta);
         gRef.append("line")
           .attr("x1", rx).attr("x2", rx)
-          .attr("y1", -6).attr("y2", innerH)
+          .attr("y1", 0).attr("y2", innerH)
           .attr("stroke", "#5C574F")
           .attr("stroke-width", 1.25)
           .attr("stroke-dasharray", "4 3");
 
-        gRef.append("text")
+        gAxisRef.append("line")
+          .attr("x1", rx).attr("x2", rx)
+          .attr("y1", -14).attr("y2", 0)
+          .attr("stroke", "#5C574F")
+          .attr("stroke-width", 1.25)
+          .attr("stroke-dasharray", "4 3");
+
+        gAxisRef.append("text")
           .attr("x", rx)
-          .attr("y", -18)
+          .attr("y", -20)
           .attr("text-anchor", rx > innerW * 0.75 ? "end" : rx < innerW * 0.25 ? "start" : "middle")
           .attr("fill", "#4A4640")
           .attr("font-size", "10.5px")
@@ -453,6 +488,49 @@
         });
 
       rowSel.exit().remove();
+
+      // Inline Data-Driven Callout Annotations (Top 12 coursework mode only)
+      gAnnotations.selectAll("*").remove();
+      if (activeMetric === "coursework" && viewMode === "top12" && rows.length >= 6) {
+        const topLabel = scope === "us" ? "Quarter-system Pacific coast" : "European & Australian May exams";
+        const botLabel = scope === "us" ? "Semester finals wrapped up" : "North American semesters ending";
+
+        const topRow = rows[Math.min(1, rows.length - 1)];
+        const topY = y(topRow.id) + y.bandwidth() / 2 + 4;
+        const leftSpaceTop = Math.min(zeroX, x(topRow.delta));
+        const topOnLeft = leftSpaceTop > 190;
+
+        gAnnotations.append("text")
+          .attr("class", "aei-pulse-inline-note")
+          .attr("x", topOnLeft ? Math.max(10, leftSpaceTop - 16) : Math.min(innerW - 6, Math.max(zeroX, x(topRow.delta)) + 52))
+          .attr("y", topY)
+          .attr("text-anchor", topOnLeft ? "end" : "start")
+          .text(topLabel);
+
+        const botRow = rows[rows.length - 2];
+        const botY = y(botRow.id) + y.bandwidth() / 2 + 4;
+        const rightSpaceBot = innerW - Math.max(zeroX, x(botRow.delta));
+
+        if (rightSpaceBot > 165) {
+          gAnnotations.append("text")
+            .attr("class", "aei-pulse-inline-note")
+            .attr("x", Math.max(zeroX, x(botRow.delta)) + 14)
+            .attr("y", botY)
+            .attr("text-anchor", "start")
+            .text(botLabel);
+        } else {
+          // Place cleanly on the right edge into margin or above the zero-side whitespace
+          const botNote = gAnnotations.append("text")
+            .attr("class", "aei-pulse-inline-note")
+            .attr("x", Math.min(innerW + 68, zeroX + 10))
+            .attr("y", botY - 5)
+            .attr("text-anchor", zeroX > innerW - 60 ? "end" : "start");
+          const words = botLabel.split(" ");
+          const mid = Math.ceil(words.length / 2);
+          botNote.append("tspan").attr("x", zeroX > innerW - 60 ? innerW + 64 : zeroX + 10).text(words.slice(0, mid).join(" "));
+          botNote.append("tspan").attr("x", zeroX > innerW - 60 ? innerW + 64 : zeroX + 10).attr("dy", "1.15em").text(words.slice(mid).join(" "));
+        }
+      }
     }
 
     const unsub = store.subscribe((state, changed) => {

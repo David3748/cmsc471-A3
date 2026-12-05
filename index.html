@@ -46,6 +46,19 @@
           </div>
         </div>
       </div>
+
+      <nav class="section-nav" aria-label="Jump to section">
+        <span class="section-nav-label">Sections</span>
+        <div class="section-nav-links">
+          <a class="section-nav-link" href="#hero-stage">Atlas</a>
+          <a class="section-nav-link" href="#lens-scatter">Paradox</a>
+          <a class="section-nav-link" href="#lens-ternary">Triangle</a>
+          <a class="section-nav-link" href="#lens-pulse">Apr&rarr;May Pulse</a>
+          <a class="section-nav-link" href="#lens-artifacts">Artifacts</a>
+          <a class="section-nav-link" href="#lens-compression">Time &amp; Skill</a>
+          <a class="section-nav-link" href="#methodology-section">Data &amp; Sources</a>
+        </div>
+      </nav>
     </header>
 
     <!-- 2. Sticky Control Bar -->
@@ -97,6 +110,9 @@
           <button type="button" id="clear-region-btn" class="pill-btn pill-btn-teal" hidden>
             Reset Region Filter <span id="clear-region-name"></span>
           </button>
+          <button type="button" id="copy-link-btn" class="share-btn" title="Copy a direct link to this view">
+            Share View
+          </button>
         </div>
       </div>
     </nav>
@@ -107,6 +123,17 @@
         <div class="story-pills-row">
           <span class="story-kicker">Guided Stories</span>
           <div id="story-pills" class="story-pills" role="group" aria-label="Story presets"></div>
+          <button
+            type="button"
+            id="story-tour-btn"
+            class="tour-btn"
+            aria-pressed="false"
+            title="Automatically step through all guided stories"
+          >
+            <span class="tour-btn-icon" aria-hidden="true">&#9654;</span>
+            <span class="tour-btn-label">Tour Stories</span>
+            <span class="tour-progress" aria-hidden="true"></span>
+          </button>
         </div>
         <div id="story-caption" class="story-caption" aria-live="polite"></div>
       </div>
@@ -117,7 +144,7 @@
       <div id="atlas-status" class="atlas-status" hidden></div>
 
       <!-- 4. Hero Stage: 2-Column Grid (Map ~66% + Dossier ~34%) -->
-      <section class="hero-stage" aria-label="Geographic map and region dossier">
+      <section id="hero-stage" class="hero-stage" aria-label="Geographic map and region dossier">
         <article class="card map-card">
           <header class="card-header map-card-header">
             <div class="card-header-text">
@@ -153,7 +180,7 @@
 
         <!-- Row 1: Two-column row (1fr 1fr) -->
         <div class="lenses-grid-2">
-          <article class="card lens-card">
+          <article id="lens-scatter" class="card lens-card">
             <header class="card-header">
               <p class="card-eyebrow">Lens 1 &middot; Adoption vs. Collaboration</p>
               <h3 class="card-title">The Automation Paradox</h3>
@@ -164,7 +191,7 @@
             <div id="scatter-container" class="viz-container"></div>
           </article>
 
-          <article class="card lens-card">
+          <article id="lens-ternary" class="card lens-card">
             <header class="card-header">
               <p class="card-eyebrow">Lens 2 &middot; Simplex Composition</p>
               <h3 class="card-title">The Use-Case Triangle</h3>
@@ -177,7 +204,7 @@
         </div>
 
         <!-- Row 2: Full-width Card 3 -->
-        <article class="card lens-card lens-card-full">
+        <article id="lens-pulse" class="card lens-card lens-card-full">
           <header class="card-header">
             <p class="card-eyebrow">Lens 3 &middot; Temporal Shift</p>
             <h3 class="card-title">The Academic Calendar Pulse (April &rarr; May 2026)</h3>
@@ -189,7 +216,7 @@
         </article>
 
         <!-- Row 3: Full-width Card 4 -->
-        <article class="card lens-card lens-card-full">
+        <article id="lens-artifacts" class="card lens-card lens-card-full">
           <header class="card-header">
             <p class="card-eyebrow">Lens 4 &middot; Concrete Outputs</p>
             <h3 class="card-title">What Each Place Actually Builds</h3>
@@ -201,7 +228,7 @@
         </article>
 
         <!-- Row 4: Full-width Card 5 -->
-        <article class="card lens-card lens-card-full">
+        <article id="lens-compression" class="card lens-card lens-card-full">
           <header class="card-header">
             <p class="card-eyebrow">Lens 5 &middot; Productivity &amp; Skill Leverage</p>
             <h3 class="card-title">Time Compression &amp; Education Lift</h3>
@@ -222,30 +249,31 @@
 
         <div class="methodology-grid">
           <div class="method-block">
-            <h4>Visualization Problem</h4>
+            <h4>Problem, Audience &amp; Goal</h4>
             <p>
-              Standard AI adoption charts stop at raw traffic or per-capita usage ranks. This atlas links geographic intensity with <em>collaboration mode</em> (automation vs. augmentation), <em>use-case mix</em>, <em>calendar dynamics</em>, <em>artifact specialization</em>, and <em>time/skill leverage</em> so readers can see how AI work differs structurally across places.
+              <strong>Audience:</strong> Students, researchers, educators, and policymakers studying AI&rsquo;s economic footprint. Standard adoption rankings stop at raw traffic or per-capita usage ranks. This explorable atlas connects geographic intensity with <em>collaboration mode</em> (automation vs. augmentation), <em>use-case mix</em>, <em>calendar dynamics</em>, <em>artifact specialization</em>, and <em>time/skill leverage</em> so readers can diagnose how AI work differs structurally across 121 countries and 51 US states &amp; D.C.
             </p>
           </div>
 
           <div class="method-block">
             <h4>Dataset &amp; Sources</h4>
             <p>
-              Built from the <strong>Anthropic Economic Index</strong> (June 2026 &ldquo;Cadences&rdquo; release, <span class="mono">1,636,573</span> raw rows covering April &amp; May 2026), published under <strong>CC-BY</strong>.
+              Built from the <strong>Anthropic Economic Index</strong> (June 26, 2026 &ldquo;Cadences&rdquo; release, <span class="mono">aei_claude_ai_2026-06-26.csv</span>, <span class="mono">1,636,573</span> raw rows across April &amp; May 2026), released under <strong>CC-BY</strong>. Geographies shaded in neutral gray fell below Anthropic&rsquo;s privacy/sample publication floor rather than having zero usage.
             </p>
             <ul class="method-links">
               <li><a href="https://www.anthropic.com/economic-index" target="_blank" rel="noopener noreferrer">Anthropic Economic Index Research Portal</a></li>
               <li><a href="https://huggingface.co/datasets/Anthropic/EconomicIndex" target="_blank" rel="noopener noreferrer">Hugging Face Dataset (Anthropic/EconomicIndex)</a></li>
+              <li><a href="https://www.anthropic.com/research/economic-index-june-2026-report" target="_blank" rel="noopener noreferrer">June 2026 Report: Cadences (Massenkoff et al.)</a></li>
             </ul>
           </div>
 
           <div class="method-block">
-            <h4>Transformations &amp; Derived Metrics</h4>
+            <h4>Transformations, Schema &amp; Derived Metrics</h4>
             <ul class="method-list">
+              <li><span class="mono">scripts/build_data.py</span> pivots <span class="mono">1,636,573</span> long-format rows into a <span class="mono">620 KB</span> static JSON (<span class="mono">data/aei_atlas.json</span>) combining <span class="mono">overall</span> metrics, 20 artifact shares, and top <span class="mono">soc_occupation</span>, <span class="mono">request</span>, and <span class="mono">onet</span> breakdowns.</li>
               <li><span class="mono">speedup</span> = (<span class="mono">human_only_time_mean * 60</span>) / <span class="mono">human_with_ai_time_mean</span></li>
               <li><span class="mono">edu_gap</span> = <span class="mono">ai_education_years_mean</span> &minus; <span class="mono">human_education_years_mean</span></li>
               <li><span class="mono">delta</span> = <span class="mono">value(May 2026)</span> &minus; <span class="mono">value(April 2026)</span></li>
-              <li>Filtered to <span class="mono">hierarchy_level = 0</span> (<span class="mono">overall</span>) across 121 countries and 51 US states &amp; D.C.</li>
             </ul>
           </div>
         </div>
@@ -253,9 +281,18 @@
         <div class="sample-rows-block">
           <div class="sample-rows-header">
             <h4>Raw CSV Schema Sample (<span class="mono">aei_claude_ai_2026-06-26.csv</span>)</h4>
-            <span class="sample-rows-note">First rows extracted directly from <span class="mono">data.metadata.sample_raw_rows</span></span>
+            <span class="sample-rows-note">Representative rows across 6 geographies extracted directly from <span class="mono">data.metadata.sample_raw_rows</span></span>
           </div>
           <div id="methodology-sample-rows" class="sample-rows-table-wrap"></div>
+        </div>
+
+        <div class="method-block" style="padding-top: 8px; border-top: 1px solid var(--border-sand);">
+          <h4>Acknowledgements &amp; Visualization Inspirations</h4>
+          <p>
+            <strong>Data:</strong> Maxim Massenkoff, Eva Lyubich, Szymon Sacher, Zoe Hitzig, Shaoyi Zhang, Ryan Heller, and Peter McCrory, <em>&ldquo;Anthropic Economic Index report: Cadences&rdquo;</em> (June 26, 2026, CC-BY).
+            <strong>Cartography &amp; Tooling:</strong> Natural Earth (<span class="mono">world-atlas</span>), US Census Bureau (<span class="mono">us-atlas</span>), D3.js v7, and <span class="mono">topojson-client</span>.
+            <strong>Design Inspiration:</strong> Interactive visual essays highlighted in CMSC471&mdash;including Barry &amp; Card&rsquo;s <em>Visualizing MBTA Data</em>, Harry Stevens&rsquo; <em>Simulitis</em>, <em>The Pudding</em>, <em>New York Times Graphics</em>, and Anthropic&rsquo;s Economic Index visual reports.
+          </p>
         </div>
       </section>
     </main>

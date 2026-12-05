@@ -99,6 +99,21 @@
         align-items: center;
         gap: 4px;
       }
+      .aei-ternary-drift-banner {
+        display: none;
+        padding: 5px 10px;
+        border-radius: 8px;
+        background: #f4efe6;
+        border: 1px solid #e2ddd4;
+        color: #2d2a26;
+        font-size: 11px;
+        font-weight: 500;
+        line-height: 1.35;
+        font-variant-numeric: tabular-nums;
+      }
+      .aei-ternary-drift-banner.is-visible {
+        display: block;
+      }
     `;
     document.head.appendChild(style);
   }
@@ -157,6 +172,9 @@
         render(new Set(["local-labels"]));
       });
 
+    // Live Apr -> May Drift Summary Badge right beneath toolbar
+    const driftBanner = wrap.append("div").attr("class", "aei-ternary-drift-banner");
+
     // SVG setup
     const W = 540;
     const H = 410;
@@ -210,6 +228,21 @@
       x: wA * A.x + wB * B.x + wC * C.x,
       y: wA * A.y + wB * B.y + wC * C.y
     });
+
+    // Subtle Editorial Corner Zones (pastel tint triangles near each pole)
+    const cornerZones = [
+      { pts: [A, baryPt(0.62, 0.38, 0), baryPt(0.62, 0, 0.38)], color: "#7B3F8C" },
+      { pts: [B, baryPt(0.38, 0.62, 0), baryPt(0, 0.62, 0.38)], color: "#2B6CB0" },
+      { pts: [C, baryPt(0.38, 0, 0.62), baryPt(0, 0.38, 0.62)], color: "#C85A32" }
+    ];
+    for (const cz of cornerZones) {
+      gridG
+        .append("polygon")
+        .attr("points", cz.pts.map((p) => `${p.x.toFixed(1)},${p.y.toFixed(1)}`).join(" "))
+        .attr("fill", cz.color)
+        .attr("fill-opacity", 0.045)
+        .attr("pointer-events", "none");
+    }
 
     for (const t of steps) {
       // Constant Coursework (wA = t)
@@ -484,6 +517,10 @@
           item.m2026_05 && item.m2026_04
             ? item.m2026_05.coursework - item.m2026_04.coursework
             : 0;
+        const wkDelta =
+          item.m2026_05 && item.m2026_04
+            ? item.m2026_05.work - item.m2026_04.work
+            : 0;
 
         nodes.push({
           id: item.id,
@@ -493,8 +530,37 @@
           ptMay,
           aui,
           cwDelta,
+          wkDelta,
           color: window.AEI_CONFIG.getRegionColor(item.region, state.scope)
         });
+      }
+
+      // Update Live Apr -> May Drift Summary Badge
+      if (showDrift) {
+        const driftNodes = nodes.filter(
+          (n) => n.item.m2026_04 && n.item.m2026_05 &&
+            n.item.m2026_04.coursework != null && n.item.m2026_05.coursework != null &&
+            n.item.m2026_04.work != null && n.item.m2026_05.work != null
+        );
+        if (driftNodes.length > 0) {
+          const total = driftNodes.length;
+          const dropped = driftNodes.filter((n) => n.cwDelta < 0).length;
+          const rose = driftNodes.filter((n) => n.cwDelta > 0).length;
+          const avgCw = d3.mean(driftNodes, (n) => n.cwDelta);
+          const avgWk = d3.mean(driftNodes, (n) => n.wkDelta);
+          const noun = state.scope === "us" ? "states" : "countries";
+          const fmtPp = (v) => `${v >= 0 ? "+" : "−"}${Math.abs(v).toFixed(1)} pp`;
+          const cwPhrase = dropped >= rose
+            ? `${dropped} of ${total} ${noun} dropped in Coursework (avg ${fmtPp(avgCw)})`
+            : `${rose} of ${total} ${noun} rose in Coursework (avg ${fmtPp(avgCw)})`;
+          const wkPhrase = `Work ${avgWk >= 0 ? "rose" : "fell"} ${fmtPp(avgWk)}`;
+          driftBanner.html(`<strong>May vs. Apr:</strong> ${cwPhrase} · ${wkPhrase}`);
+          driftBanner.classed("is-visible", true);
+        } else {
+          driftBanner.classed("is-visible", false);
+        }
+      } else {
+        driftBanner.classed("is-visible", false);
       }
 
       const maxAui = d3.max(nodes, (d) => d.aui) || 5;

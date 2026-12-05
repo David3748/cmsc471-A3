@@ -83,7 +83,7 @@
     }
   }
 
-  function renderStoryPills(containerEl, store) {
+  function renderStoryPills(containerEl, store, onManualSelect) {
     if (!containerEl || !window.AEI_CONFIG) return;
     containerEl.innerHTML = "";
     window.AEI_CONFIG.STORY_PRESETS.forEach((story) => {
@@ -93,10 +93,119 @@
       btn.dataset.storyId = story.id;
       btn.textContent = story.pill;
       btn.addEventListener("click", () => {
+        if (typeof onManualSelect === "function") onManualSelect();
         store.applyStory(story.id);
       });
       containerEl.appendChild(btn);
     });
+  }
+
+  function parseHashState(store, data) {
+    const raw = window.location.hash || "";
+    if (!raw || raw === "#") return null;
+    const params = new URLSearchParams(raw.startsWith("#") ? raw.slice(1) : raw);
+    const patch = {};
+    let hasAny = false;
+
+    const scopeParam = params.get("scope");
+    if (scopeParam === "world" || scopeParam === "us") {
+      patch.scope = scopeParam;
+      hasAny = true;
+    }
+    const targetScope = patch.scope || store.state.scope;
+
+    const periodParam = params.get("period");
+    if (periodParam === "m2026_05" || periodParam === "m2026_04" || periodParam === "delta") {
+      patch.period = periodParam;
+      hasAny = true;
+    }
+
+    const metricParam = params.get("metric");
+    if (metricParam) {
+      const { METRICS, isArtifactMetric } = window.AEI_CONFIG;
+      const isCore = Boolean(METRICS[metricParam]);
+      const isArt =
+        isArtifactMetric(metricParam) &&
+        (data?.artifact_catalog || []).some((a) => `artifact:${a.id}` === metricParam);
+      if (isCore || isArt) {
+        patch.metric = metricParam;
+        hasAny = true;
+      }
+    }
+
+    const selParam = params.get("sel");
+    if (selParam && store.getItem(selParam, targetScope)) {
+      patch.selectedId = selParam;
+      hasAny = true;
+    }
+
+    if (params.has("cmp")) {
+      const cmpParam = params.get("cmp");
+      if (!cmpParam || cmpParam === "none") {
+        patch.compareId = null;
+        hasAny = true;
+      } else if (store.getItem(cmpParam, targetScope)) {
+        patch.compareId = cmpParam;
+        hasAny = true;
+      }
+    }
+
+    const regionParam = params.get("region");
+    if (regionParam) {
+      const validRegion = store.getItems(targetScope).some((item) => item.region === regionParam);
+      if (validRegion) {
+        patch.regionFilter = regionParam;
+        hasAny = true;
+      }
+    }
+
+    if (!hasAny) return null;
+    patch.activeStory = null;
+    return patch;
+  }
+
+  function syncHashFromState(state) {
+    const params = new URLSearchParams();
+    if (state.scope) params.set("scope", state.scope);
+    if (state.period) params.set("period", state.period);
+    if (state.metric) params.set("metric", state.metric);
+    if (state.selectedId) params.set("sel", state.selectedId);
+    if (state.compareId) params.set("cmp", state.compareId);
+    if (state.regionFilter) params.set("region", state.regionFilter);
+
+    const nextHash = `#${params.toString()}`;
+    if (window.location.hash !== nextHash && window.history?.replaceState) {
+      try {
+        window.history.replaceState(null, "", nextHash);
+      } catch (err) {
+        // Ignore SecurityError in restricted contexts
+      }
+    }
+  }
+
+  async function copyTextToClipboard(text) {
+    if (navigator.clipboard?.writeText) {
+      try {
+        await navigator.clipboard.writeText(text);
+        return true;
+      } catch (err) {
+        // Fallback below
+      }
+    }
+    try {
+      const ta = document.createElement("textarea");
+      ta.value = text;
+      ta.setAttribute("readonly", "");
+      ta.style.position = "fixed";
+      ta.style.top = "-9999px";
+      document.body.appendChild(ta);
+      ta.select();
+      const ok = document.execCommand("copy");
+      document.body.removeChild(ta);
+      return ok;
+    } catch (err) {
+      return false;
+    }
   }
 
   function syncControls(state, store, data) {
@@ -452,10 +561,105 @@
       // Initialize store
       store.init(data, worldTopo, usTopo);
 
+      // Apply URL hash state if present
+      const initialHashPatch = parseHashState(store, data);
+      if (initialHashPatch) {
+        store.set(initialHashPatch);
+      }
+
+      // Auto-tour controller
+      const tourBtn = document.getElementById("story-tour-btn");
+      const storyBar = document.getElementById("story-bar");
+      const TOUR_INTERVAL_MS = 6500;
+      let tourTimer = null;
+      let tourActive = false;
+      let isTourApplying = false;
+
+      function restartTourProgressBar() {
+        if (!tourBtn) return;
+        tourBtn.classList.remove("is-playing");
+        void tourBtn.offsetWidth;
+        tourBtn.classList.add("is-playing");
+      }
+
+      function updateTourButtonUI(playing) {
+        if (!tourBtn) return;
+        const iconEl = tourBtn.querySelector(".tour-btn-icon");
+        const labelEl = tourBtn.querySelector(".tour-btn-label");
+        tourBtn.setAttribute("aria-pressed", playing ? "true" : "false");
+        if (iconEl) iconEl.textContent = playing ? "❚❚" : "▶";
+        if (labelEl) labelEl.textContent = playing ? "Pause Tour" : "Tour Stories";
+        if (storyBar) storyBar.classList.toggle("is-touring", playing);
+        if (playing) {
+          restartTourProgressBar();
+        } else {
+          tourBtn.classList.remove("is-playing");
+        }
+      }
+
+      function stopTour() {
+        if (tourTimer) {
+          clearTimeout(tourTimer);
+          tourTimer = null;
+        }
+        if (!tourActive) return;
+        tourActive = false;
+        updateTourButtonUI(false);
+      }
+
+      function scheduleNextTourStep() {
+        if (!tourActive) return;
+        if (tourTimer) clearTimeout(tourTimer);
+        tourTimer = setTimeout(() => {
+          if (!tourActive) return;
+          const presets = window.AEI_CONFIG.STORY_PRESETS;
+          if (!presets.length) {
+            stopTour();
+            return;
+          }
+          const currentIdx = presets.findIndex((s) => s.id === store.state.activeStory);
+          const nextIdx = currentIdx >= 0 ? (currentIdx + 1) % presets.length : 0;
+          isTourApplying = true;
+          try {
+            store.applyStory(presets[nextIdx].id);
+          } finally {
+            isTourApplying = false;
+          }
+          restartTourProgressBar();
+          scheduleNextTourStep();
+        }, TOUR_INTERVAL_MS);
+      }
+
+      function startTour() {
+        const presets = window.AEI_CONFIG.STORY_PRESETS;
+        if (!presets.length) return;
+        tourActive = true;
+        if (!store.state.activeStory) {
+          isTourApplying = true;
+          try {
+            store.applyStory(presets[0].id);
+          } finally {
+            isTourApplying = false;
+          }
+        }
+        updateTourButtonUI(true);
+        scheduleNextTourStep();
+      }
+
+      if (tourBtn) {
+        tourBtn.addEventListener("click", () => {
+          if (tourActive) {
+            stopTour();
+          } else {
+            startTour();
+          }
+        });
+      }
+
       // Populate controls
       const metricSelect = document.getElementById("metric-select");
       populateMetricSelect(metricSelect, data, store.state.metric);
-      renderStoryPills(document.getElementById("story-pills"), store);
+      renderStoryPills(document.getElementById("story-pills"), store, stopTour);
       wireSearchAutocomplete(
         document.getElementById("geo-search"),
         document.getElementById("geo-search-results"),
@@ -467,6 +671,7 @@
       // Wire Scope buttons
       document.querySelectorAll("#control-bar [data-scope]").forEach((btn) => {
         btn.addEventListener("click", () => {
+          stopTour();
           const nextScope = btn.dataset.scope;
           if (nextScope && nextScope !== store.state.scope) {
             store.set({ scope: nextScope, activeStory: null });
@@ -477,6 +682,7 @@
       // Wire Period buttons
       document.querySelectorAll("#control-bar [data-period]").forEach((btn) => {
         btn.addEventListener("click", () => {
+          stopTour();
           const nextPeriod = btn.dataset.period;
           if (nextPeriod && nextPeriod !== store.state.period) {
             store.set({ period: nextPeriod, activeStory: null });
@@ -487,6 +693,7 @@
       // Wire Metric select
       if (metricSelect) {
         metricSelect.addEventListener("change", () => {
+          stopTour();
           store.set({ metric: metricSelect.value, activeStory: null });
         });
       }
@@ -494,15 +701,53 @@
       // Wire Clear Brush & Reset Region Filter
       const clearBrushBtn = document.getElementById("clear-brush-btn");
       if (clearBrushBtn) {
-        clearBrushBtn.addEventListener("click", () => store.clearBrush());
+        clearBrushBtn.addEventListener("click", () => {
+          stopTour();
+          store.clearBrush();
+        });
       }
       const clearRegionBtn = document.getElementById("clear-region-btn");
       if (clearRegionBtn) {
-        clearRegionBtn.addEventListener("click", () => store.set({ regionFilter: null }));
+        clearRegionBtn.addEventListener("click", () => {
+          stopTour();
+          store.set({ regionFilter: null });
+        });
       }
 
-      // Subscribe UI controls to store updates and perform initial sync
-      store.subscribe((state) => syncControls(state, store, data));
+      // Wire Share View button
+      const copyLinkBtn = document.getElementById("copy-link-btn");
+      let copyResetTimer = null;
+      if (copyLinkBtn) {
+        copyLinkBtn.addEventListener("click", async () => {
+          syncHashFromState(store.state);
+          const ok = await copyTextToClipboard(window.location.href);
+          if (copyResetTimer) clearTimeout(copyResetTimer);
+          copyLinkBtn.textContent = ok ? "Copied ✓" : "Link Ready";
+          copyLinkBtn.classList.add("is-copied");
+          copyResetTimer = setTimeout(() => {
+            copyLinkBtn.textContent = "Share View";
+            copyLinkBtn.classList.remove("is-copied");
+          }, 1800);
+        });
+      }
+
+      // Subscribe UI controls + URL hash sync to store updates and perform initial sync
+      const HASH_KEYS = ["scope", "period", "metric", "selectedId", "compareId", "regionFilter"];
+      store.subscribe((state, changedSet) => {
+        if (
+          tourActive &&
+          !isTourApplying &&
+          changedSet &&
+          !(changedSet.size === 1 && changedSet.has("hoveredId"))
+        ) {
+          stopTour();
+        }
+        if (changedSet && HASH_KEYS.some((k) => changedSet.has(k))) {
+          syncHashFromState(state);
+        }
+        syncControls(state, store, data);
+      });
+      syncHashFromState(store.state);
       syncControls(store.state, store, data);
 
       // Mount all available visualization modules on window.AEI_VIEWS

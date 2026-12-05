@@ -208,31 +208,53 @@
         overflow: hidden;
         text-overflow: ellipsis;
       }
-      .aei-d-kpi-cmp-row {
+      .aei-d-kpi-cmp-rows {
         display: flex;
-        align-items: baseline;
-        justify-content: space-between;
-        gap: 4px;
+        flex-direction: column;
+        gap: 3px;
+        margin: 1px 0;
       }
-      .aei-d-kpi-cmp-vals {
+      .aei-d-kpi-cmp-line {
         display: flex;
-        align-items: baseline;
-        gap: 5px;
-        flex-wrap: wrap;
+        align-items: center;
+        justify-content: space-between;
+        gap: 6px;
+        white-space: nowrap;
+      }
+      .aei-d-code-badge {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        min-width: 30px;
+        padding: 1px 5px;
+        border-radius: 4px;
+        font-size: 9.5px;
+        font-weight: 700;
+        letter-spacing: 0.03em;
+        line-height: 1.3;
+        flex-shrink: 0;
+      }
+      .aei-d-code-badge.is-pri {
+        background: rgba(20, 91, 88, 0.12);
+        color: #145B58;
+        border: 1px solid rgba(20, 91, 88, 0.25);
+      }
+      .aei-d-code-badge.is-sec {
+        background: rgba(200, 90, 50, 0.12);
+        color: #B44822;
+        border: 1px solid rgba(200, 90, 50, 0.28);
       }
       .aei-d-val-pri {
-        font-size: 14.5px;
+        font-size: 13.5px;
         font-weight: 700;
         color: #145B58;
-      }
-      .aei-d-val-vs {
-        font-size: 10px;
-        color: #9B9489;
+        line-height: 1.15;
       }
       .aei-d-val-sec {
         font-size: 13px;
         font-weight: 700;
         color: #C85A32;
+        line-height: 1.15;
       }
       .aei-d-diff-pill {
         font-size: 10px;
@@ -242,6 +264,7 @@
         padding: 1px 4px;
         border-radius: 4px;
         white-space: nowrap;
+        flex-shrink: 0;
       }
 
       /* Section cards */
@@ -373,29 +396,38 @@
       .aei-d-bar-item {
         display: flex;
         flex-direction: column;
-        gap: 2px;
-        padding: 2px 4px;
-        border-radius: 5px;
-        transition: background 0.12s ease;
+        gap: 4px;
+        padding: 4px 6px;
+        border-radius: 6px;
+        border: 1px solid transparent;
+        transition: background 0.12s ease, border-color 0.12s ease;
       }
       .aei-d-bar-item.is-clickable {
         cursor: pointer;
       }
       .aei-d-bar-item.is-clickable:hover {
         background: #F7F4EE;
+        border-color: #E6E0D6;
       }
       .aei-d-bar-item.is-selected-art {
-        background: rgba(29, 120, 116, 0.1);
-        outline: 1px solid rgba(29, 120, 116, 0.35);
+        background: rgba(158, 59, 104, 0.07);
+        border: 1px solid #9E3B68;
+      }
+      .aei-d-bar-item.is-selected-art:hover {
+        background: rgba(158, 59, 104, 0.11);
+        border-color: #882E57;
       }
       .aei-d-bar-meta {
         display: flex;
-        align-items: baseline;
+        align-items: center;
         justify-content: space-between;
-        gap: 6px;
+        gap: 8px;
+        min-width: 0;
         font-size: 11.5px;
       }
       .aei-d-bar-name {
+        flex: 1 1 auto;
+        min-width: 0;
         color: #1F1E1C;
         font-weight: 500;
         white-space: nowrap;
@@ -404,11 +436,44 @@
       }
       .aei-d-bar-vals {
         display: inline-flex;
-        align-items: baseline;
+        align-items: center;
         gap: 5px;
         flex-shrink: 0;
+        white-space: nowrap;
         font-size: 11px;
         font-weight: 600;
+      }
+      .aei-d-on-map-pill {
+        display: inline-flex;
+        align-items: center;
+        padding: 1px 6px;
+        border-radius: 999px;
+        background: #9E3B68;
+        color: #FFFFFF;
+        font-size: 9.5px;
+        font-weight: 700;
+        letter-spacing: 0.02em;
+        line-height: 1.35;
+      }
+      .aei-d-paint-hint {
+        display: none;
+        padding: 1px 5px;
+        border-radius: 4px;
+        background: rgba(158, 59, 104, 0.1);
+        color: #882E57;
+        font-size: 9.5px;
+        font-weight: 600;
+        line-height: 1.35;
+      }
+      .aei-d-bar-item.is-clickable:hover .aei-d-paint-hint {
+        display: inline-flex;
+        align-items: center;
+      }
+      .aei-d-bar-fill-base {
+        height: 100%;
+        border-radius: 3px;
+        background: #C7BFAF;
+        transition: width 0.2s ease;
       }
       .aei-d-bar-track {
         position: relative;
@@ -502,6 +567,11 @@
     return period === "m2026_04" ? "m2026_04" : "m2026_05";
   }
 
+  function shortCode(item) {
+    if (!item) return "";
+    return item.abbr || item.id || "";
+  }
+
   function formatHoursMins(hrs, mins) {
     const hStr = hrs != null && !isNaN(hrs) ? `${hrs.toFixed(1)}h` : "—";
     const mStr = mins != null && !isNaN(mins) ? `${Math.round(mins)}m` : "—";
@@ -547,7 +617,7 @@
       };
     }
 
-    function renderKpiCard({ label, priVal, cmpVal, fmt, diffFmt, sublabel, deltaVal, deltaFmt }) {
+    function renderKpiCard({ label, priVal, cmpVal, priCode, cmpCode, fmt, diffFmt, sublabel, deltaVal, deltaFmt }) {
       if (cmpVal != null) {
         const diff = priVal != null && cmpVal != null ? priVal - cmpVal : null;
         return `
@@ -556,14 +626,17 @@
               <span class="aei-d-kpi-label">${escapeHtml(label)}</span>
               ${diff != null ? `<span class="aei-d-diff-pill">${escapeHtml(diffFmt(diff))}</span>` : ""}
             </div>
-            <div class="aei-d-kpi-cmp-row">
-              <div class="aei-d-kpi-cmp-vals">
+            <div class="aei-d-kpi-cmp-rows">
+              <div class="aei-d-kpi-cmp-line">
+                <span class="aei-d-code-badge is-pri">${escapeHtml(priCode || "1")}</span>
                 <span class="aei-d-val-pri">${escapeHtml(fmt(priVal))}</span>
-                <span class="aei-d-val-vs">vs</span>
+              </div>
+              <div class="aei-d-kpi-cmp-line">
+                <span class="aei-d-code-badge is-sec">${escapeHtml(cmpCode || "2")}</span>
                 <span class="aei-d-val-sec">${escapeHtml(fmt(cmpVal))}</span>
               </div>
             </div>
-            <div class="aei-d-kpi-sub">${escapeHtml(sublabel || "")}</div>
+            <div class="aei-d-kpi-sub" title="${escapeHtml(sublabel || "")}">${escapeHtml(sublabel || "")}</div>
           </div>
         `;
       }
@@ -574,7 +647,7 @@
             ${deltaVal != null ? `<span class="aei-d-delta-badge ${deltaBadgeClass(deltaVal)}">${escapeHtml(deltaFmt(deltaVal))}</span>` : ""}
           </div>
           <div class="aei-d-kpi-val">${escapeHtml(fmt(priVal))}</div>
-          <div class="aei-d-kpi-sub">${escapeHtml(sublabel || "")}</div>
+          <div class="aei-d-kpi-sub" title="${escapeHtml(sublabel || "")}">${escapeHtml(sublabel || "")}</div>
         </div>
       `;
     }
@@ -750,6 +823,13 @@
           const cmpW = r.cmp != null ? Math.min(100, (r.cmp / maxVal) * 100) : 0;
           const baseW = r.base != null ? Math.min(100, (r.base / maxVal) * 100) : null;
           const isSelectedArt = isArtifactTab && state.metric === `artifact:${r.id}`;
+          const artColor = isArtifactTab && r.group
+            ? (window.AEI_CONFIG.ARTIFACT_GROUP_COLORS[r.group] || "#1D7874")
+            : "#1D7874";
+
+          const deltaVal = compare
+            ? (r.pri || 0) - (r.cmp || 0)
+            : (r.base != null ? (r.pri || 0) - r.base : null);
 
           let tip = `<strong>${escapeHtml(r.name)}</strong><br/>${escapeHtml(primary.name)}: <strong>${(r.pri || 0).toFixed(2)}%</strong>`;
           if (compare) {
@@ -761,7 +841,49 @@
             tip += `<br/>${bName}: <strong>${r.base.toFixed(2)}%</strong> (${formatSigned(diff, 2, " pp")})`;
           }
           if (isArtifactTab) {
-            tip += `<br/><span style="opacity:0.75">Click to color map by this artifact</span>`;
+            tip += `<br/><span style="opacity:0.75">${isSelectedArt ? "Currently painted on map" : "Click to paint map by this artifact"}</span>`;
+          }
+
+          const artBadgeHtml = isArtifactTab
+            ? (isSelectedArt
+                ? `<span class="aei-d-on-map-pill">On Map ✓</span>`
+                : `<span class="aei-d-paint-hint">Click to paint map</span>`)
+            : "";
+
+          const deltaBadgeHtml = isArtifactTab && deltaVal != null
+            ? `<span class="aei-d-delta-badge ${deltaBadgeClass(deltaVal)}">${escapeHtml(formatSigned(deltaVal, 1, " pp"))}</span>`
+            : "";
+
+          let trackHtml;
+          if (compare) {
+            trackHtml = `
+              <div class="aei-d-bar-track has-cmp">
+                <div class="aei-d-bar-subtrack">
+                  <div class="aei-d-bar-fill" style="width:${priW.toFixed(1)}%;"></div>
+                </div>
+                <div class="aei-d-bar-subtrack">
+                  <div class="aei-d-bar-fill-cmp" style="width:${cmpW.toFixed(1)}%;"></div>
+                </div>
+              </div>
+            `;
+          } else if (isArtifactTab && baseW != null) {
+            trackHtml = `
+              <div class="aei-d-bar-track has-cmp">
+                <div class="aei-d-bar-subtrack">
+                  <div class="aei-d-bar-fill" style="width:${priW.toFixed(1)}%;background:${artColor};"></div>
+                </div>
+                <div class="aei-d-bar-subtrack">
+                  <div class="aei-d-bar-fill-base" style="width:${baseW.toFixed(1)}%;"></div>
+                </div>
+              </div>
+            `;
+          } else {
+            trackHtml = `
+              <div class="aei-d-bar-track">
+                <div class="aei-d-bar-fill" style="width:${priW.toFixed(1)}%;${isArtifactTab ? `background:${artColor};` : ""}"></div>
+                ${baseW != null ? `<div class="aei-d-baseline-tick" style="left:calc(${baseW.toFixed(1)}% - 1px);"></div>` : ""}
+              </div>
+            `;
           }
 
           return `
@@ -771,25 +893,13 @@
               <div class="aei-d-bar-meta">
                 <span class="aei-d-bar-name" title="${escapeHtml(r.name)}">${escapeHtml(r.name)}</span>
                 <span class="aei-d-bar-vals">
+                  ${artBadgeHtml}
                   <span style="color:#145B58">${(r.pri || 0).toFixed(1)}%</span>
                   ${compare ? `<span style="color:#C85A32">${(r.cmp || 0).toFixed(1)}%</span>` : ""}
+                  ${deltaBadgeHtml}
                 </span>
               </div>
-              ${compare ? `
-                <div class="aei-d-bar-track has-cmp">
-                  <div class="aei-d-bar-subtrack">
-                    <div class="aei-d-bar-fill" style="width:${priW.toFixed(1)}%;"></div>
-                  </div>
-                  <div class="aei-d-bar-subtrack">
-                    <div class="aei-d-bar-fill-cmp" style="width:${cmpW.toFixed(1)}%;"></div>
-                  </div>
-                </div>
-              ` : `
-                <div class="aei-d-bar-track">
-                  <div class="aei-d-bar-fill" style="width:${priW.toFixed(1)}%;${isArtifactTab && r.group ? `background:${window.AEI_CONFIG.ARTIFACT_GROUP_COLORS[r.group] || "#1D7874"};` : ""}"></div>
-                  ${baseW != null ? `<div class="aei-d-baseline-tick" style="left:calc(${baseW.toFixed(1)}% - 1px);"></div>` : ""}
-                </div>
-              `}
+              ${trackHtml}
             </div>
           `;
         })
@@ -871,12 +981,17 @@
 
       const showUsaDrilldown = state.scope === "world" && primary.id === "USA";
 
+      const priCode = shortCode(primary);
+      const cmpCode = shortCode(compare);
+
       const kpiHtml = `
         <div class="aei-d-kpi-grid">
           ${renderKpiCard({
             label: "Usage (AUI)",
             priVal: pm.aui,
             cmpVal: cm ? cm.aui : null,
+            priCode,
+            cmpCode,
             fmt: (v) => (v != null ? `${v.toFixed(2)}×` : "—"),
             diffFmt: (d) => formatSigned(d, 2, "×"),
             sublabel: compare ? `Share: ${(pm.usage_pct || 0).toFixed(1)}% vs ${(cm.usage_pct || 0).toFixed(1)}%` : `Share: ${(pm.usage_pct || 0).toFixed(2)}% of total`,
@@ -887,6 +1002,8 @@
             label: "Automation",
             priVal: pm.auto,
             cmpVal: cm ? cm.auto : null,
+            priCode,
+            cmpCode,
             fmt: (v) => (v != null ? `${v.toFixed(1)}%` : "—"),
             diffFmt: (d) => formatSigned(d, 1, " pp"),
             sublabel: compare ? `Aug: ${(pm.aug || 0).toFixed(1)}% vs ${(cm.aug || 0).toFixed(1)}%` : `${(pm.aug || 0).toFixed(1)}% Augmentation`,
@@ -897,9 +1014,11 @@
             label: "Time Speedup",
             priVal: pm.speedup,
             cmpVal: cm ? cm.speedup : null,
+            priCode,
+            cmpCode,
             fmt: (v) => (v != null ? `${v.toFixed(1)}×` : "—"),
             diffFmt: (d) => formatSigned(d, 1, "×"),
-            sublabel: formatHoursMins(pm.human_hrs, pm.ai_mins),
+            sublabel: compare ? `${priCode}: ${formatHoursMins(pm.human_hrs, pm.ai_mins)}` : formatHoursMins(pm.human_hrs, pm.ai_mins),
             deltaVal: primary.delta?.speedup,
             deltaFmt: (d) => formatSigned(d, 2, "×")
           })}
@@ -907,6 +1026,8 @@
             label: "AI Autonomy",
             priVal: pm.autonomy,
             cmpVal: cm ? cm.autonomy : null,
+            priCode,
+            cmpCode,
             fmt: (v) => (v != null ? `${v.toFixed(2)} / 5` : "—"),
             diffFmt: (d) => formatSigned(d, 2, ""),
             sublabel: `Edu: ${pm.ai_edu != null ? `${pm.ai_edu.toFixed(1)}y` : "—"}${compare && cm?.ai_edu != null ? ` vs ${cm.ai_edu.toFixed(1)}y` : ""}`,

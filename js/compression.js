@@ -47,6 +47,26 @@
       .aei-comp-legend-items { display: flex; flex-wrap: wrap; gap: 14px; align-items: center; }
       .aei-comp-leg-item { display: inline-flex; align-items: center; gap: 6px; font-weight: 500; }
       .aei-comp-leg-dot { width: 10px; height: 10px; border-radius: 50%; display: inline-block; }
+      .aei-comp-region-row {
+        display: flex; flex-wrap: wrap; gap: 5px; align-items: center;
+        flex-basis: 100%; padding-top: 2px;
+      }
+      .aei-comp-region-pill {
+        appearance: none; display: inline-flex; align-items: center; gap: 5px;
+        border: 1px solid #D8D1C5; background: #FAF7F2; color: #3D3A35;
+        font-size: 11px; font-weight: 500; padding: 3px 9px; border-radius: 999px;
+        cursor: pointer; transition: all 0.15s ease; line-height: 1.2;
+      }
+      .aei-comp-region-pill:hover { border-color: #9C9488; background: #F1ECE3; }
+      .aei-comp-region-pill.is-selected { background: #1E1C1A; color: #FAF7F2; border-color: #1E1C1A; }
+      .aei-comp-region-pill.is-dimmed { opacity: 0.45; }
+      .aei-comp-region-swatch { width: 7px; height: 7px; border-radius: 50%; flex-shrink: 0; }
+      .aei-comp-summary-banner {
+        padding: 6px 12px; border-radius: 8px;
+        background: #EFE9DF; border: 1px solid #E2DDD4;
+        color: #1E1C1A; font-size: 12px; font-weight: 500;
+        margin-bottom: 8px; font-variant-numeric: tabular-nums;
+      }
 
       .aei-comp-scroll {
         width: 100%; overflow-y: auto; border: 1px solid #EAE3D7; border-radius: 8px;
@@ -134,6 +154,15 @@
     toolbar.appendChild(modeSeg);
     toolbar.appendChild(rightControls);
 
+    // Interactive Region Filter Pills row inside toolbar
+    const regionRow = document.createElement("div");
+    regionRow.className = "aei-comp-region-row";
+    toolbar.appendChild(regionRow);
+
+    // Live Summary Stat Banner right beneath toolbar
+    const summaryBanner = document.createElement("div");
+    summaryBanner.className = "aei-comp-summary-banner";
+
     // Legend bar
     const legendBar = document.createElement("div");
     legendBar.className = "aei-comp-legend";
@@ -153,6 +182,7 @@
     const gAxisTop = gRoot.append("g");
 
     wrap.appendChild(toolbar);
+    wrap.appendChild(summaryBanner);
     wrap.appendChild(legendBar);
     wrap.appendChild(scrollBox);
     containerEl.appendChild(wrap);
@@ -172,6 +202,35 @@
       render();
     });
 
+    function renderRegionPills(state) {
+      const colors =
+        state.scope === "us" ? window.AEI_CONFIG.US_REGION_COLORS : window.AEI_CONFIG.WORLD_REGION_COLORS;
+      const entries = Object.entries(colors);
+      regionRow.innerHTML = "";
+
+      const allBtn = document.createElement("button");
+      allBtn.type = "button";
+      allBtn.className = `aei-comp-region-pill${!state.regionFilter ? " is-selected" : ""}`;
+      allBtn.textContent = state.scope === "us" ? "All US" : "All Regions";
+      allBtn.addEventListener("click", () => {
+        store.set({ regionFilter: null });
+      });
+      regionRow.appendChild(allBtn);
+
+      entries.forEach(([name, color]) => {
+        const isSel = state.regionFilter === name;
+        const isDim = state.regionFilter && state.regionFilter !== name;
+        const b = document.createElement("button");
+        b.type = "button";
+        b.className = `aei-comp-region-pill${isSel ? " is-selected" : ""}${isDim ? " is-dimmed" : ""}`;
+        b.innerHTML = `<span class="aei-comp-region-swatch" style="background:${color}"></span><span>${name}</span>`;
+        b.addEventListener("click", () => {
+          store.set({ regionFilter: store.state.regionFilter === name ? null : name });
+        });
+        regionRow.appendChild(b);
+      });
+    }
+
     function updateControls() {
       btnTime.classList.toggle("is-active", mode === "time");
       btnEdu.classList.toggle("is-active", mode === "edu");
@@ -189,6 +248,8 @@
       const bucketKey = getActiveBucketKey();
       const monthLabel = bucketKey === "m2026_04" ? "Apr 2026" : "May 2026";
       const baseline = store.getBaseline(scope)?.[bucketKey];
+
+      renderRegionPills(state);
 
       // Legend update
       if (mode === "time") {
@@ -233,6 +294,7 @@
         })
         .filter((d) => {
           if (!d) return false;
+          if (state.regionFilter && d.region !== state.regionFilter) return false;
           if (mode === "time") return d.human_hrs != null && d.ai_hrs != null && d.speedup != null;
           return d.human_edu != null && d.ai_edu != null && d.edu_gap != null;
         });
@@ -269,6 +331,28 @@
       });
 
       scrollBox.classList.toggle("is-tall", rows.length > 24);
+
+      // Update Live Summary Stat Banner for currently visible rows
+      if (rows.length > 0) {
+        if (mode === "time") {
+          const avgHuman = d3.mean(rows, (d) => d.human_hrs);
+          const avgAiMins = d3.mean(rows, (d) => d.ai_mins);
+          const avgSpeedup = d3.mean(rows, (d) => d.speedup);
+          const filterTag = state.regionFilter ? ` · ${state.regionFilter}` : "";
+          summaryBanner.innerHTML =
+            `<strong>Shown (${rows.length}${filterTag}):</strong> avg <strong>${avgHuman.toFixed(1)}h</strong> human-only → <strong>${Math.round(avgAiMins)}m</strong> with AI (<strong>${avgSpeedup.toFixed(1)}×</strong> speedup)`;
+        } else {
+          const avgHumanEdu = d3.mean(rows, (d) => d.human_edu);
+          const avgAiEdu = d3.mean(rows, (d) => d.ai_edu);
+          const avgLift = d3.mean(rows, (d) => d.edu_gap);
+          const filterTag = state.regionFilter ? ` · ${state.regionFilter}` : "";
+          summaryBanner.innerHTML =
+            `<strong>Shown (${rows.length}${filterTag}):</strong> avg <strong>${avgHumanEdu.toFixed(1)} yrs</strong> human → <strong>${avgAiEdu.toFixed(1)} yrs</strong> AI (<strong>${avgLift >= 0 ? "+" : ""}${avgLift.toFixed(2)} yrs</strong> lift)`;
+        }
+        summaryBanner.style.display = "block";
+      } else {
+        summaryBanner.style.display = "none";
+      }
 
       const width = 920;
       const margin = { top: 30, right: 92, bottom: 14, left: 172 };
@@ -473,9 +557,9 @@
 
     const unsub = store.subscribe((state, changed) => {
       if (changed.has("init") || changed.has("scope") || changed.has("period") ||
-          changed.has("selectedId") || changed.has("compareId")) {
+          changed.has("selectedId") || changed.has("compareId") || changed.has("regionFilter")) {
         render();
-      } else if (changed.has("hoveredId") || changed.has("brushedIds") || changed.has("regionFilter")) {
+      } else if (changed.has("hoveredId") || changed.has("brushedIds")) {
         gRows.selectAll("g.aei-comp-row").each(function (d) {
           if (!d) return;
           const active = (state.hoveredId && state.hoveredId === d.id) || store.isActive(d.id);
