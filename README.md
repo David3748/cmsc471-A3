@@ -2,6 +2,8 @@
 
 **CMSC471: Introduction to Information Visualization (Fall 2026) — Assignment 3**
 
+David Lieman and Sevien Schulhoff (group #16)
+
 An interactive explorable atlas analyzing how Claude is used across **121 countries** and **51 US states & Washington, D.C.** using the [Anthropic Economic Index (June 2026 "Cadences" release)](https://www.anthropic.com/economic-index).
 
 ## Concrete Visualization Problem
